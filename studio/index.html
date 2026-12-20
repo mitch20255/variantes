@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f1118">
+<title>Studio</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+/* Une colonne pour le pouce : modèle, prompts, réglages repliés, gros bouton. Galerie dans le 2e onglet. */
+:root{
+  --bg:#0f1118; --card:#181b25; --field:#10121a; --fg:#eceef6; --muted:#9aa1b8; --line:#2b3042;
+  --accent:#8b9bff; --accent-fg:#0f1118; --bad:#ff8a80; --ok:#6fd6a0;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --nav:64px;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--fg);font:16px/1.45 var(--font);
+  padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(var(--nav) + 24px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:760px;margin:0 auto 12px}
+h1{font-size:1.3rem;margin:0}
+.view{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+label{font-size:.85rem;color:var(--muted);display:flex;flex-direction:column;gap:6px;min-width:0}
+input,select,textarea,button{font:inherit;color:inherit}
+input,select,textarea{background:var(--field);border:1px solid var(--line);border-radius:10px;padding:12px;width:100%;min-width:0}
+select{appearance:auto}
+textarea{min-height:150px;resize:vertical;line-height:1.4}
+textarea.short{min-height:90px}
+button{border:0;border-radius:12px;padding:12px 16px;background:var(--accent);color:var(--accent-fg);font-weight:650;min-height:48px;cursor:pointer}
+button.second{background:transparent;color:var(--fg);border:1px solid var(--line)}
+button.small{min-height:38px;padding:8px 12px;font-size:.9rem}
+button.danger{color:var(--bad)}
+button:disabled{opacity:.45}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.msg{font-size:.9rem;color:var(--muted);margin:0;overflow-wrap:anywhere}
+.msg.bad{color:var(--bad)} .msg.ok{color:var(--ok)}
+.big{font-size:1.05rem;padding:14px;font-weight:600;color:var(--fg)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row{display:flex;gap:10px}
+.row>*{flex:1 1 0;min-width:0}
+.check{flex-direction:row;align-items:center;gap:10px;color:var(--fg);font-size:1rem}
+.check input{width:22px;height:22px;flex:none}
+details{border:1px solid var(--line);border-radius:12px;padding:0 12px}
+details[open]{padding-bottom:12px}
+summary{list-style:none;cursor:pointer;padding:12px 0;display:flex;flex-direction:column;gap:2px}
+summary::-webkit-details-marker{display:none}
+summary b{font-weight:600}
+summary b::after{content:" ▾";color:var(--muted)}
+details[open] summary b::after{content:" ▴"}
+details>div{display:flex;flex-direction:column;gap:12px}
+.go{position:sticky;bottom:calc(var(--nav) + 10px + env(safe-area-inset-bottom));z-index:5;display:flex;gap:10px;align-items:stretch;
+  background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.go #go{flex:1}
+.stepper{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px}
+.stepper button{background:transparent;color:var(--fg);min-width:44px;padding:0;font-size:1.3rem}
+.stepper span{min-width:28px;text-align:center;font-weight:650}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}
+.tile{position:relative;aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:var(--card);border:1px solid var(--line);padding:0;min-height:0;display:block;width:100%}
+.tile img{width:100%;height:100%;object-fit:cover;display:block}
+.tile .ph{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:8px;font-size:.78rem;color:var(--muted);font-weight:500}
+.tile .ph.bad{color:var(--bad)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;gap:8px;padding:8px max(16px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  background:rgba(15,17,24,.96);border-top:1px solid var(--line)}
+nav.tabs button{flex:1;background:transparent;color:var(--muted);border:1px solid transparent}
+nav.tabs button.on{color:var(--fg);border-color:var(--line);background:var(--card)}
+#viewer{position:fixed;inset:0;z-index:20;background:#000;display:flex;flex-direction:column}
+.vtop{display:flex;align-items:center;justify-content:space-between;padding:max(8px,env(safe-area-inset-top)) 12px 8px;color:#ddd}
+.vtop button{background:transparent;color:#fff;font-size:1.4rem;min-width:48px}
+.vimg{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;touch-action:pan-y}
+.vimg img{max-width:100%;max-height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none}
+.vimg .nav{position:absolute;top:50%;transform:translateY(-50%);background:rgba(0,0,0,.35);color:#fff;font-size:2rem;min-width:44px;padding:6px 0}
+.vimg .nav.l{left:4px} .vimg .nav.r{right:4px}
+.vinfo{padding:10px 14px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;background:#0b0c11}
+.vinfo .msg{max-height:5.8em;overflow:auto;font-size:.82rem;white-space:pre-line}
+.empty{text-align:center;color:var(--muted);padding:40px 12px}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Studio</h1>
+  <button id="install" class="small second" hidden>Installer l'app</button>
+</header>
+
+<div id="v-creer" class="view">
+  <section id="s-key" hidden>
+    <label for="token">Clé d'API RunComfy (elle reste dans ce téléphone)
+      <input id="token" type="password" autocomplete="off" placeholder="Colle ta clé ici">
+    </label>
+    <button id="connect">Connecter</button>
+    <p id="keymsg" class="msg">La clé se trouve sur ta page de profil RunComfy.</p>
+  </section>
+
+  <section id="s-form" hidden>
+    <label for="model">Modèle
+      <select id="model" class="big"></select>
+    </label>
+    <p id="modelmsg" class="msg" hidden></p>
+    <label for="pos">Prompt positif
+      <textarea id="pos" spellcheck="false" placeholder="Tes tags… Les choix entre accolades {a|b|c} changent à chaque image."></textarea>
+    </label>
+    <p id="varmsg" class="msg" hidden></p>
+    <label for="neg">Prompt négatif
+      <textarea id="neg" class="short" spellcheck="false"></textarea>
+    </label>
+    <details id="reglages">
+      <summary><b>Réglages</b><span id="resume" class="msg"></span></summary>
+      <div>
+        <div class="grid2">
+          <label for="steps">Étapes <input id="steps" type="number" inputmode="numeric" min="1" max="150"></label>
+          <label for="cfg">CFG <input id="cfg" type="number" inputmode="decimal" step="0.5" min="0" max="30"></label>
+          <label for="sampler">Sampler <select id="sampler"></select></label>
+          <label for="scheduler">Scheduler <select id="scheduler"></select></label>
+          <label for="skip" id="l-skip">CLIP skip <select id="skip"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
+          <label for="size" id="l-size">Format <select id="size"></select></label>
+        </div>
+        <label class="check" for="randseed"><input id="randseed" type="checkbox" checked> Seed au hasard</label>
+        <label for="seed" id="l-seed" hidden>Seed (le même pour toutes, pour comparer)
+          <input id="seed" type="number" inputmode="numeric">
+        </label>
+        <button id="conseil" class="second small">Remettre les réglages conseillés</button>
+        <label for="dep">Workflow RunComfy <select id="dep"></select></label>
+        <p id="depmsg" class="msg"></p>
+      </div>
+    </details>
+    <p id="genmsg" class="msg"></p>
+  </section>
+
+  <div class="go" id="gobar" hidden>
+    <div class="stepper"><button id="moins" aria-label="Une image de moins">−</button><span id="nb">4</span><button id="plus" aria-label="Une image de plus">+</button></div>
+    <button id="go">Générer</button>
+    <button id="stop" class="second" hidden>Arrêter</button>
+  </div>
+
+  <div id="serie" class="grid" aria-live="polite"></div>
+</div>
+
+<div id="v-galerie" class="view" hidden>
+  <p id="galmsg" class="msg"></p>
+  <div id="galerie" class="grid"></div>
+</div>
+
+<nav class="tabs">
+  <button data-tab="creer" class="on">Créer</button>
+  <button data-tab="galerie">Galerie <span id="galnb"></span></button>
+</nav>
+
+<div id="viewer" hidden role="dialog" aria-modal="true" aria-label="Image">
+  <div class="vtop"><button id="vclose" aria-label="Fermer">✕</button><span id="vcount"></span><span style="width:48px"></span></div>
+  <div class="vimg" id="vzone">
+    <img id="vimg" alt="">
+    <button id="vprev" class="nav l" aria-label="Image précédente">‹</button>
+    <button id="vnext" class="nav r" aria-label="Image suivante">›</button>
+  </div>
+  <div class="vinfo">
+    <p id="vtxt" class="msg"></p>
+    <div class="row"><button id="vsave">Enregistrer</button><button id="vshare" class="second">Partager</button></div>
+    <div class="row"><button id="vreuse" class="second">Réutiliser</button><button id="vdel" class="second danger">Supprimer</button></div>
+  </div>
+</div>
+
+<script src="core.js"></script>
+<script>
+"use strict";
+const C = window.StudioCore;
+const API = "https://api.runcomfy.net/prod/v2";
+const $ = id => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  json(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  setJson(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const dur = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + " min " + String(s % 60).padStart(2, "0"); };
+const SIZES = [[832, 1216, "Portrait"], [896, 1152, "Portrait large"], [1024, 1024, "Carré"], [1216, 832, "Paysage"], [512, 768, "Portrait SD1.5"], [512, 512, "Carré SD1.5"]];
+
+let deps = [], dep = null, wf = null, an = null, info = null;
+let running = false, jobs = [], ticker = null, started = 0, wake = null;
+let gal = [];                       // toutes les images, la plus récente d'abord
+const urlOf = new Map();            // id -> adresse affichable (blob local ou RunComfy)
+
+/* ---------- API RunComfy ---------- */
+class ApiError extends Error { constructor(m, s) { super(m); this.status = s; } }
+async function api(path, opts = {}) {
+  let r;
+  try {
+    r = await fetch(path.startsWith("http") ? path : API + path, {
+      ...opts, headers: { "Authorization": "Bearer " + store.get("token"), "Content-Type": "application/json" }
+    });
+  } catch (e) { throw new ApiError("Pas de réseau", 0); }
+  let body = null;
+  try { body = await r.json(); } catch (e) {}
+  if (!r.ok) throw new ApiError((body && (body.error_message || body.message || body.detail)) || ("Erreur " + r.status), r.status);
+  return body;
+}
+
+/* ---------- Galerie (IndexedDB : les images restent dans le téléphone) ---------- */
+let dbp = null;
+function db() {
+  return dbp || (dbp = new Promise((res, rej) => {
+    const q = indexedDB.open("studio", 1);
+    q.onupgradeneeded = () => q.result.createObjectStore("images", { keyPath: "id" });
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => rej(q.error);
+  }));
+}
+async function dbDo(mode, fn) {
+  const d = await db();
+  return new Promise((res, rej) => {
+    const t = d.transaction("images", mode), q = fn(t.objectStore("images"));
+    t.oncomplete = () => res(q && q.result);
+    t.onerror = () => rej(t.error);
+  });
+}
+async function loadGallery() {
+  try { gal = (await dbDo("readonly", s => s.getAll())) || []; } catch (e) { gal = []; }
+  gal.sort((a, b) => b.date - a.date);
+  renderGallery();
+}
+function src(rec) {
+  if (!urlOf.has(rec.id)) urlOf.set(rec.id, rec.blob ? URL.createObjectURL(rec.blob) : rec.url);
+  return urlOf.get(rec.id);
+}
+async function fetchBlob(url) {
+  try { const r = await fetch(url); if (r.ok) { const b = await r.blob(); if (b.size) return b; } } catch (e) {}
+  return null;
+}
+async function addToGallery(rec) {
+  try { await dbDo("readwrite", s => s.put(rec)); } catch (e) {}
+  gal.unshift(rec);
+  renderGallery();
+}
+function tile(rec, label) {
+  const b = document.createElement("button");
+  b.className = "tile"; b.type = "button";
+  b.setAttribute("aria-label", "Ouvrir l'image" + (label ? " : " + label : ""));
+  const img = document.createElement("img");
+  img.src = src(rec); img.alt = ""; img.loading = "lazy"; img.decoding = "async";
+  img.onerror = () => { img.remove(); const p = document.createElement("div"); p.className = "ph"; p.textContent = "Image expirée chez RunComfy"; b.appendChild(p); };
+  b.appendChild(img);
+  b.addEventListener("click", () => openViewer(rec.id));
+  return b;
+}
+function renderGallery() {
+  const g = $("galerie");
+  g.innerHTML = "";
+  $("galnb").textContent = gal.length ? "(" + gal.length + ")" : "";
+  if (!gal.length) { $("galmsg").textContent = ""; g.innerHTML = '<p class="empty">Tes images apparaîtront ici.</p>'; return; }
+  const local = gal.filter(r => r.blob).length;
+  $("galmsg").textContent = gal.length + " image" + (gal.length > 1 ? "s" : "") +
+    (local < gal.length ? " · " + (gal.length - local) + " gardée(s) seulement 7 jours chez RunComfy : enregistre celles que tu veux garder." : " · gardées dans ce téléphone.");
+  const frag = document.createDocumentFragment();
+  for (const r of gal) frag.appendChild(tile(r, C.niceName(r.model)));
+  g.appendChild(frag);
+}
+
+/* ---------- Visionneuse ---------- */
+let vi = -1;
+function openViewer(id) {
+  vi = gal.findIndex(r => r.id === id);
+  if (vi < 0) return;
+  $("viewer").hidden = false;
+  document.body.style.overflow = "hidden";
+  showViewer();
+  history.pushState({ viewer: 1 }, "");
+}
+function closeViewer(fromPop) {
+  if ($("viewer").hidden) return;
+  $("viewer").hidden = true; document.body.style.overflow = "";
+  if (!fromPop && history.state && history.state.viewer) history.back();
+}
+function showViewer() {
+  const r = gal[vi];
+  if (!r) return closeViewer();
+  $("vimg").src = src(r);
+  $("vimg").alt = r.picks && r.picks.length ? r.picks.join(", ") : "Image générée";
+  $("vcount").textContent = (vi + 1) + " / " + gal.length;
+  const s = r.settings || {};
+  $("vtxt").textContent = C.niceName(r.model) + " · " + [s.steps && s.steps + " ét.", s.cfg != null && "CFG " + s.cfg, s.sampler, s.scheduler, s.skip && "skip " + s.skip, s.w && s.w + "×" + s.h, "seed " + s.seed].filter(Boolean).join(" · ") +
+    (r.picks && r.picks.length ? "\n" + r.picks.join(" · ") : "") + (r.blob ? "" : "\nPas encore dans le téléphone : touche Enregistrer.");
+  $("vprev").hidden = vi <= 0; $("vnext").hidden = vi >= gal.length - 1;
+  $("vshare").hidden = !(navigator.canShare && r.blob);
+}
+function step(d) { const n = vi + d; if (n >= 0 && n < gal.length) { vi = n; showViewer(); } }
+function fileName(r) { return "studio-" + new Date(r.date).toISOString().slice(0, 19).replace(/[:T]/g, "-") + ".png"; }
+async function saveCurrent() {
+  const r = gal[vi];
+  if (!r) return;
+  if (!r.blob) {
+    const b = await fetchBlob(r.url);
+    if (b) { r.blob = b; try { await dbDo("readwrite", s => s.put(r)); } catch (e) {} urlOf.delete(r.id); renderGallery(); showViewer(); }
+  }
+  if (r.blob) {
+    const a = document.createElement("a");
+    a.href = src(r); a.download = fileName(r);
+    document.body.appendChild(a); a.click(); a.remove();
+  } else window.open(r.url, "_blank", "noopener");
+}
+async function shareCurrent() {
+  const r = gal[vi];
+  if (!r || !r.blob) return;
+  const f = new File([r.blob], fileName(r), { type: r.blob.type || "image/png" });
+  try { await navigator.share({ files: [f] }); } catch (e) {}
+}
+async function deleteCurrent() {
+  const r = gal[vi];
+  if (!r || !confirm("Supprimer cette image de la galerie ?")) return;
+  try { await dbDo("readwrite", s => s.delete(r.id)); } catch (e) {}
+  if (urlOf.has(r.id) && r.blob) URL.revokeObjectURL(urlOf.get(r.id));
+  urlOf.delete(r.id);
+  gal.splice(vi, 1);
+  renderGallery();
+  for (const t of document.querySelectorAll('#serie [data-id="' + CSS.escape(r.id) + '"]')) t.remove();
+  if (!gal.length) return closeViewer();
+  vi = Math.min(vi, gal.length - 1); showViewer();
+}
+function reuseCurrent() {
+  const r = gal[vi];
+  if (!r) return;
+  if (r.dep && deps.some(d => d.id === r.dep) && $("dep").value !== r.dep) { $("dep").value = r.dep; pickDep(); }
+  $("pos").value = r.tpl || r.text || ""; $("neg").value = r.neg || "";
+  store.set("studio:pos", $("pos").value); store.set("studio:neg", $("neg").value);
+  if (r.model) { ensureModelOption(r.model); $("model").value = r.model; store.set("studio:model:" + dep.id, r.model); }
+  const s = r.settings || {};
+  fillSettings(s);
+  $("randseed").checked = false; $("seed").value = s.seed; $("l-seed").hidden = false;
+  saveSettings(); updateVar();
+  closeViewer(); tab("creer"); window.scrollTo(0, 0);
+}
+
+/* ---------- Connexion, workflow, modèles ---------- */
+async function connect() {
+  const m = $("keymsg");
+  const typed = $("token").value.trim();
+  if (typed) store.set("token", typed);
+  if (!store.get("token")) { $("s-key").hidden = false; return; }
+  m.className = "msg"; m.textContent = "Connexion…";
+  $("connect").disabled = true;
+  try {
+    const list = await api("/deployments?includes=payload");
+    deps = (list || []).filter(d => d.is_enabled !== false && d.payload && d.payload.workflow_api_json)
+      .sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
+    if (!deps.length) throw new ApiError("Aucun workflow déployé. Dans RunComfy : ouvre ton workflow, puis « Deploy as API ».", 0);
+    $("dep").innerHTML = "";
+    for (const d of deps) {
+      const o = document.createElement("option");
+      o.value = d.id; o.textContent = d.name || d.id;
+      $("dep").appendChild(o);
+    }
+    const last = store.get("studio:dep");
+    if (deps.some(d => d.id === last)) $("dep").value = last;
+    $("s-key").hidden = true; $("s-form").hidden = false; $("gobar").hidden = false;
+    pickDep();
+    resumePending();
+  } catch (e) {
+    $("s-key").hidden = false;
+    m.className = "msg bad";
+    m.textContent = e.status === 401 || e.status === 403 || /token/i.test(e.message) ? "Clé refusée par RunComfy. Vérifie-la." : e.message;
+  } finally { $("connect").disabled = false; }
+}
+
+function pickDep() {
+  dep = deps.find(d => d.id === $("dep").value) || deps[0];
+  store.set("studio:dep", dep.id);
+  wf = dep.payload.workflow_api_json;
+  an = C.analyse(wf);
+  info = store.json("studio:info:" + dep.id, null);
+  fillLists();
+  const saved = store.get("studio:model:" + dep.id);
+  const opts = [...$("model").options].map(o => o.value);
+  $("model").value = opts.includes(saved) ? saved : (an.defaults.model || opts[0] || "");
+  $("pos").value = store.get("studio:pos") || an.defaults.pos || "";
+  $("neg").value = store.get("studio:neg") || an.defaults.neg || "";
+  $("l-skip").hidden = !skipAvailable();
+  $("l-size").hidden = !an.latents.length;
+  $("neg").closest("label").hidden = !an.neg;
+  const probs = [];
+  if (!an.pos) probs.push("je ne trouve pas la case du prompt");
+  if (!an.loaders.length) probs.push("pas de chargeur de modèle");
+  if (!skipAvailable()) probs.push("le CLIP skip ne peut pas être changé. Ajoute un nœud « CLIP Set Last Layer » au workflow si tu en as besoin");
+  $("depmsg").textContent = probs.length ? "Dans ce workflow : " + probs.join(" ; ") + "." : "";
+  loadSettings();
+  updateVar(); updateGo();
+  refreshInfo(dep);
+}
+
+/* Liste complète des modèles installés : lue chez RunComfy (object_info), gardée en mémoire. */
+async function refreshInfo(d) {
+  const url = d.payload.object_info_url;
+  if (!url) return;
+  try {
+    const r = await fetch(url);
+    if (!r.ok) return;
+    const parsed = C.readInfo(await r.json(), an.modelKey);
+    if (!parsed || d !== dep) return;
+    store.setJson("studio:info:" + d.id, parsed);
+    info = parsed;
+    const keep = { model: $("model").value, sampler: $("sampler").value, scheduler: $("scheduler").value };
+    fillLists();
+    ensureModelOption(keep.model); $("model").value = keep.model;
+    setSelect("sampler", keep.sampler); setSelect("scheduler", keep.scheduler);
+  } catch (e) { /* la liste du workflow suffit */ }
+}
+
+function modelList() {
+  const extra = store.json("studio:modeles:" + dep.id, []);
+  const all = new Set([...(info && info.models || []), ...an.wfModels, ...extra]);
+  return [...all].sort((a, b) => C.niceName(a).localeCompare(C.niceName(b), "fr", { sensitivity: "base" }));
+}
+function fillLists() {
+  const ms = $("model");
+  ms.innerHTML = "";
+  for (const m of modelList()) {
+    const o = document.createElement("option"); o.value = m; o.textContent = C.niceName(m); ms.appendChild(o);
+  }
+  const other = document.createElement("option"); other.value = "__autre"; other.textContent = "+ Autre modèle (taper son nom)…"; ms.appendChild(other);
+  ms.disabled = !an.loaders.length;
+  const n = ms.options.length - 1;
+  $("modelmsg").hidden = false;
+  $("modelmsg").textContent = an.loaders.length ? n + " modèle" + (n > 1 ? "s" : "") + " dans ce workflow." : "Ce workflow n'a pas de modèle à changer.";
+  fillSelect("sampler", (info && info.samplers) || C.SAMPLERS);
+  fillSelect("scheduler", (info && info.schedulers) || C.SCHEDULERS);
+  const sz = $("size"); sz.innerHTML = "";
+  for (const [w, h, t] of SIZES) { const o = document.createElement("option"); o.value = w + "x" + h; o.textContent = t + " " + w + "×" + h; sz.appendChild(o); }
+}
+function fillSelect(id, list) {
+  const s = $(id); s.innerHTML = "";
+  for (const v of list) { const o = document.createElement("option"); o.value = v; o.textContent = v; s.appendChild(o); }
+}
+function setSelect(id, v) {
+  if (v == null || v === "") return;
+  const s = $(id);
+  if (![...s.options].some(o => o.value === String(v))) {
+    const o = document.createElement("option"); o.value = v;
+    o.textContent = id === "size" ? String(v).replace("x", "×") : v;
+    s.appendChild(o);
+  }
+  s.value = String(v);
+}
+function ensureModelOption(m) {
+  if (!m || [...$("model").options].some(o => o.value === m)) return;
+  const o = document.createElement("option"); o.value = m; o.textContent = C.niceName(m);
+  $("model").insertBefore(o, $("model").lastChild);
+}
+function onModel() {
+  if ($("model").value === "__autre") {
+    const name = (prompt("Nom exact du fichier du modèle (ex. monModele_v2.safetensors) :") || "").trim();
+    const prev = store.get("studio:model:" + dep.id) || an.defaults.model;
+    if (!name) { $("model").value = prev; return; }
+    const extra = store.json("studio:modeles:" + dep.id, []);
+    if (!extra.includes(name)) { extra.push(name); store.setJson("studio:modeles:" + dep.id, extra); }
+    ensureModelOption(name); $("model").value = name;
+  }
+  store.set("studio:model:" + dep.id, $("model").value);
+  loadSettings();
+}
+
+/* ---------- Réglages : chaque modèle garde les siens ---------- */
+function currentSettings() {
+  const [w, h] = ($("size").value || "x").split("x").map(Number);
+  return {
+    steps: parseInt($("steps").value, 10) || null, cfg: $("cfg").value === "" ? null : parseFloat($("cfg").value),
+    sampler: $("sampler").value || null, scheduler: $("scheduler").value || null,
+    skip: skipAvailable() ? parseInt($("skip").value, 10) : null, w: w || null, h: h || null
+  };
+}
+function fillSettings(s) {
+  const d = an.defaults;
+  const v = (k) => (s[k] != null ? s[k] : d[k]);
+  $("steps").value = v("steps") != null ? v("steps") : 30;
+  $("cfg").value = v("cfg") != null ? v("cfg") : 5;
+  setSelect("sampler", v("sampler")); setSelect("scheduler", v("scheduler"));
+  $("skip").value = String(v("skip") || 2);
+  if (v("w") && v("h")) setSelect("size", v("w") + "x" + v("h"));
+  updateResume();
+}
+function loadSettings() {
+  const m = $("model").value;
+  fillSettings(store.json("studio:reglages:" + m, null) || C.presetFor(m) || {});
+}
+function saveSettings() {
+  store.setJson("studio:reglages:" + $("model").value, currentSettings());
+  updateResume();
+}
+/* CLIP skip : nœud déjà dans le workflow, ou ajouté par l'app (sauf si RunComfy l'a déjà refusé). */
+function skipAvailable() { return !!an && (an.clip.length > 0 || (an.canInject && store.get("studio:noinject:" + dep.id) !== "1")); }
+function updateResume() {
+  const s = currentSettings();
+  $("resume").textContent = [s.steps && s.steps + " étapes", s.cfg != null && "CFG " + s.cfg, s.sampler, s.scheduler,
+    s.skip && "skip " + s.skip, !$("l-size").hidden && s.w && s.w + "×" + s.h, $("randseed").checked ? "seed au hasard" : "seed " + $("seed").value].filter(Boolean).join(" · ");
+}
+function updateVar() {
+  const n = C.countChoices($("pos").value);
+  $("varmsg").hidden = !n;
+  $("varmsg").textContent = n + " choix entre accolades : tirés au hasard pour chaque image.";
+}
+let count = Math.max(1, Math.min(40, parseInt(store.get("studio:nb"), 10) || 4));
+function updateGo() {
+  $("nb").textContent = count;
+  $("go").textContent = running ? "En cours…" : "Générer " + count;
+  $("go").disabled = running || !an || !an.pos;
+  $("stop").hidden = !running;
+  $("moins").disabled = running; $("plus").disabled = running;
+}
+
+/* ---------- Génération ---------- */
+function rid64() { return Math.floor(Math.random() * 2 ** 48); }
+function card(job) {
+  const t = document.createElement("div");
+  t.className = "tile";
+  const ph = document.createElement("div"); ph.className = "ph"; ph.textContent = "En attente";
+  t.appendChild(ph);
+  $("serie").prepend(t);
+  job.el = t; job.ph = ph;
+}
+function pending() { return store.json("studio:attente", []); }
+function savePending() {
+  store.setJson("studio:attente", jobs.filter(j => j.rid && !j.done).map(j => ({ rid: j.rid, dep: j.meta.dep, meta: j.meta, t: j.t, inject: !!j.inject })));
+}
+
+async function generate() {
+  if (running || !an || !an.pos) return;
+  const s = currentSettings();
+  const tpl = $("pos").value, neg = $("neg").value, model = an.loaders.length ? $("model").value : null;
+  const fixed = !$("randseed").checked;
+  let base = parseInt($("seed").value, 10);
+  if (!Number.isFinite(base)) { base = rid64(); $("seed").value = base; }
+  store.set("studio:pos", tpl); store.set("studio:neg", neg); store.set("studio:nb", count);
+  const batch = [];
+  for (let i = 0; i < count; i++) {
+    const v = C.sampleOne(tpl);
+    const meta = { dep: dep.id, model, tpl, text: v.text, picks: v.picks, neg, settings: { ...s, seed: fixed ? base : rid64() } };
+    const job = { meta, t: Date.now(), label: "En attente", inject: !an.clip.length && skipAvailable() && s.skip > 1 };
+    card(job); batch.push(job);
+  }
+  start(batch);
+}
+
+function start(batch) {
+  jobs = jobs.filter(j => !j.done).concat(batch);
+  running = true; started = started && jobs.length > batch.length ? started : Date.now();
+  updateGo(); savePending();
+  clearInterval(ticker); ticker = setInterval(tick, 1000); tick();
+  keepAwake();
+  const limit = Math.max(1, Math.min(8, (dep.queue_size || 1) + (dep.max_instances || 1) - 1));
+  let next = 0;
+  const worker = async () => { while (running && next < batch.length) await runJob(batch[next++]); };
+  Promise.all(Array.from({ length: Math.min(limit, batch.length) }, worker)).then(finish);
+}
+
+function finish() {
+  if (jobs.some(j => !j.done) && running) return;
+  clearInterval(ticker);
+  const bad = jobs.filter(j => j.failed).length, ok = jobs.filter(j => j.done && !j.failed).length;
+  if (running) {
+    $("genmsg").className = "msg " + (bad ? "bad" : "ok");
+    $("genmsg").textContent = bad ? ok + " réussie(s), " + bad + " échec(s)." + (jobs.find(j => j.failed).err ? " " + jobs.find(j => j.failed).err : "")
+      : "Terminé : " + ok + " image(s), aussi dans la Galerie.";
+  }
+  running = false; jobs = []; started = 0; savePending(); updateGo(); releaseAwake();
+}
+
+function tick() {
+  if (!running) return;
+  const now = Date.now();
+  let done = 0;
+  for (const j of jobs) {
+    if (j.done) { done++; continue; }
+    j.ph.textContent = j.label + (j.rid ? " · " + dur(now - j.t) : "");
+  }
+  $("genmsg").className = "msg";
+  $("genmsg").textContent = done + " sur " + jobs.length + " terminée(s) · " + dur(now - started) +
+    (done === 0 ? " · la machine démarre : compte 2 à 10 min pour la première." : "");
+}
+
+const CANCELLED = new ApiError("Annulée", -1);
+/* Un envoi, puis l'attente du résultat. Renvoie les adresses des images. */
+async function attempt(job) {
+  const d = job.meta.dep;
+  if (!job.rid) {
+    if (job.inject && store.get("studio:noinject:" + d) === "1") { job.inject = false; job.meta.settings.skip = null; }
+    const depObj = deps.find(x => x.id === d);
+    const w = depObj.payload.workflow_api_json, a = C.analyse(w);
+    const overrides = C.buildOverrides(w, a, { ...job.meta.settings, text: job.meta.text, neg: job.meta.neg, model: job.meta.model, inject: job.inject });
+    for (let tries = 0; ; tries++) {
+      if (!running) throw CANCELLED;
+      try {
+        job.label = "Envoi";
+        const sub = await api("/deployments/" + d + "/inference", { method: "POST", body: JSON.stringify({ overrides }) });
+        job.rid = sub.request_id; job.t = Date.now(); savePending();
+        break;
+      } catch (e) {
+        if ((e.status === 429 || e.status >= 500 || e.status === 0) && tries < 30) { job.label = "File pleine, j'attends"; await sleep(8000); continue; }
+        throw e;
+      }
+    }
+  }
+  job.label = "En file";
+  let errs = 0, st;
+  for (;;) {
+    if (!running) throw CANCELLED;
+    try { st = await api("/deployments/" + d + "/requests/" + job.rid + "/status"); errs = 0; }
+    catch (e) { if (++errs > 15 || e.status === 404) throw e; await sleep(5000); continue; }
+    const s = st.status;
+    if (s === "in_queue" || s === "queued" || s === "pending") job.label = "En file" + (st.queue_position ? " (" + st.queue_position + ")" : "");
+    else if (s === "in_progress" || s === "running") job.label = "En cours";
+    else break;
+    await sleep(4000);
+  }
+  let res = null;
+  for (let tries = 0; !res; tries++) {
+    try { res = await api("/deployments/" + d + "/requests/" + job.rid + "/result"); }
+    catch (e) { if (tries > 5) throw e; await sleep(4000); }
+  }
+  const urls = C.collectUrls(res.outputs);
+  if (res.status !== "succeeded" || !urls.length) {
+    throw new ApiError((res.error && (res.error.message || res.error.error_message || JSON.stringify(res.error))) || ("Aucune image (" + (res.status || st.status) + ")"), 0);
+  }
+  return urls;
+}
+
+const FUNDS = /insufficient funds|insufficient balance|credit/i;
+async function runJob(job) {
+  const d = job.meta.dep;
+  try {
+    let urls;
+    try { urls = await attempt(job); }
+    catch (e) {
+      // Le CLIP skip ajouté par l'app a peut-être été refusé : on réessaie sans, une fois.
+      if (!job.inject || e === CANCELLED || FUNDS.test(e.message)) throw e;
+      job.inject = false; job.rid = null; job.meta.settings.skip = null;
+      urls = await attempt(job);
+      store.set("studio:noinject:" + d, "1");
+      if (dep && dep.id === d) pickDep();
+    }
+    job.ph.textContent = "Téléchargement";
+    job.el.remove();
+    for (let k = urls.length - 1; k >= 0; k--) {
+      const rec = { ...job.meta, id: job.rid + "-" + k, date: Date.now() - k, url: urls[k], blob: await fetchBlob(urls[k]) };
+      await addToGallery(rec);
+      const t = tile(rec, C.niceName(rec.model));
+      t.dataset.id = rec.id;
+      $("serie").prepend(t);
+    }
+    job.done = true;
+  } catch (e) {
+    job.done = true;
+    if (e === CANCELLED) { job.ph.textContent = "Annulée"; return; }
+    const funds = FUNDS.test(e.message);
+    job.failed = true;
+    job.err = funds ? "Plus de crédit chez RunComfy : recharge ton compte, puis relance." : e.message;
+    job.ph.textContent = "Échec : " + job.err; job.ph.classList.add("bad");
+    if (funds && running) { await stop(); $("genmsg").className = "msg bad"; $("genmsg").textContent = job.err; }
+  } finally { savePending(); }
+}
+
+async function stop() {
+  if (!running) return;
+  running = false; clearInterval(ticker);
+  $("genmsg").className = "msg"; $("genmsg").textContent = "Arrêté. Les images en attente sont annulées.";
+  for (const j of jobs) if (!j.done) {
+    j.ph.textContent = "Annulée"; j.done = true;
+    if (j.rid) api("/deployments/" + j.meta.dep + "/requests/" + j.rid + "/cancel", { method: "POST" }).catch(() => {});
+  }
+  jobs = []; started = 0; savePending(); updateGo(); releaseAwake();
+}
+
+/* Si l'app a été fermée pendant une série, on reprend où on en était. */
+function resumePending() {
+  if (running) return;
+  const list = pending().filter(p => deps.some(d => d.id === p.dep) && Date.now() - p.t < 6 * 3600e3);
+  if (!list.length) { store.setJson("studio:attente", []); return; }
+  const batch = list.map(p => { const job = { meta: p.meta, rid: p.rid, t: p.t, inject: !!p.inject, label: "Reprise" }; card(job); return job; });
+  $("genmsg").textContent = "Je reprends " + batch.length + " image(s) commencée(s) avant.";
+  start(batch);
+}
+
+async function keepAwake() { try { if ("wakeLock" in navigator && !wake) wake = await navigator.wakeLock.request("screen"); } catch (e) {} }
+function releaseAwake() { try { if (wake) wake.release(); } catch (e) {} wake = null; }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && running) { wake = null; keepAwake(); } });
+
+/* ---------- Onglets, installation ---------- */
+function tab(name) {
+  $("v-creer").hidden = name !== "creer"; $("v-galerie").hidden = name !== "galerie";
+  for (const b of document.querySelectorAll("nav.tabs button")) b.classList.toggle("on", b.dataset.tab === name);
+  store.set("studio:tab", name);
+}
+let installEvt = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; $("install").hidden = false; });
+$("install").addEventListener("click", async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $("install").hidden = true; });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+/* ---------- Branchements ---------- */
+for (const b of document.querySelectorAll("nav.tabs button")) b.addEventListener("click", () => tab(b.dataset.tab));
+$("connect").addEventListener("click", connect);
+$("dep").addEventListener("change", pickDep);
+$("model").addEventListener("change", onModel);
+for (const id of ["steps", "cfg", "sampler", "scheduler", "skip", "size"]) $(id).addEventListener("change", saveSettings);
+$("randseed").addEventListener("change", () => { $("l-seed").hidden = $("randseed").checked; if (!$("seed").value) $("seed").value = rid64(); updateResume(); });
+$("seed").addEventListener("input", updateResume);
+$("conseil").addEventListener("click", () => { const m = $("model").value; fillSettings(C.presetFor(m) || {}); saveSettings(); });
+$("pos").addEventListener("input", () => { updateVar(); store.set("studio:pos", $("pos").value); });
+$("neg").addEventListener("input", () => store.set("studio:neg", $("neg").value));
+$("moins").addEventListener("click", () => { count = Math.max(1, count - 1); store.set("studio:nb", count); updateGo(); });
+$("plus").addEventListener("click", () => { count = Math.min(40, count + 1); store.set("studio:nb", count); updateGo(); });
+$("go").addEventListener("click", generate);
+$("stop").addEventListener("click", stop);
+$("vclose").addEventListener("click", () => closeViewer());
+$("vprev").addEventListener("click", () => step(-1));
+$("vnext").addEventListener("click", () => step(1));
+$("vsave").addEventListener("click", saveCurrent);
+$("vshare").addEventListener("click", shareCurrent);
+$("vdel").addEventListener("click", deleteCurrent);
+$("vreuse").addEventListener("click", reuseCurrent);
+window.addEventListener("popstate", () => closeViewer(true));
+document.addEventListener("keydown", e => {
+  if ($("viewer").hidden) return;
+  if (e.key === "Escape") closeViewer(); else if (e.key === "ArrowLeft") step(-1); else if (e.key === "ArrowRight") step(1);
+});
+let tx0 = null;
+$("vzone").addEventListener("touchstart", e => { tx0 = e.touches[0].clientX; }, { passive: true });
+$("vzone").addEventListener("touchend", e => {
+  if (tx0 == null) return;
+  const dx = e.changedTouches[0].clientX - tx0; tx0 = null;
+  if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1);
+});
+
+tab(store.get("studio:tab") === "galerie" ? "galerie" : "creer");
+updateGo();
+loadGallery();
+if (store.get("token")) connect(); else $("s-key").hidden = false;
+</script>
+</body>
+</html>
