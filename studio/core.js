@@ -206,25 +206,71 @@
 
   const niceName = f => String(f || "").split(/[\\/]/).pop().replace(/\.(safetensors|ckpt|pt|pth|bin|gguf|sft)$/i, "");
 
+  /* Famille du modèle, devinée par son nom ou son dossier : sert à grouper la liste et aux réglages de départ. */
+  const SD15 = /^(sd1|sd15|sd1\.5|runcomfydefault)\/|v1-5|realistic_?vision|dreamshaper_?8|epicrealism_natural|photon|majicmix|chilloutmix|meina|uberrealistic|urpm|beautifulrealistic|epicphotogasm|counterfeit-v3|juggernaut_reborn|3d_anime|3d_concept|3dstock|gta5|cheyenne|mohawk|disneypixar|flat2danimerge|photorealv15|ghostmix|absolutereality|cyberrealistic_v|f222|deliberate|helloyoung|icbinp|realisian|revanimated_v122|toonyou|anything|interiordesign|dreamcreationvirtual3d|paradigmlcm|realdosmix|ddosmix|comicdiffusion|redshift|universestable|vinteprotogen|animatrix|animerge|animestills|arthemy|artuniverse|cardosanime|comfyroll|crystalclear2|icomix|photographeralpha|realcartoon3d/i;
+  function family(model) {
+    const m = String(model || "");
+    if (/pony/i.test(m)) return "pony";
+    if (/illustrious|ilxl|ilust|noob|wai|hassaku|animagine|bismuth|hoseki/i.test(m)) return "illus";
+    if (/^sdxl\//i.test(m)) return "sdxl";
+    if (SD15.test(m)) return "sd15";
+    return "sdxl";
+  }
+  const FAMILIES = [["pony", "Pony"], ["illus", "Illustrious / anime XL"], ["sdxl", "SDXL"], ["sd15", "SD 1.5"]];
+  const BASE = {
+    pony: { steps: 30, cfg: 5, sampler: "dpmpp_2m", scheduler: "karras", skip: 2, w: 832, h: 1216 },
+    illus: { steps: 28, cfg: 5, sampler: "euler_ancestral", scheduler: "normal", skip: 2, w: 832, h: 1216 },
+    sdxl: { steps: 30, cfg: 5, sampler: "dpmpp_2m", scheduler: "karras", skip: 1, w: 832, h: 1216 },
+    sd15: { steps: 30, cfg: 7, sampler: "dpmpp_2m", scheduler: "karras", skip: 1, w: 512, h: 768 }
+  };
   /* Réglages de départ selon le nom du modèle (seulement si rien n'est encore enregistré pour lui). */
   const PRESETS = [
-    [/cyber.?realistic.*pony/i, { steps: 30, cfg: 5, sampler: "dpmpp_sde", scheduler: "karras", skip: 2, w: 832, h: 1216 }],
-    [/evermore/i, { steps: 30, cfg: 4.5, sampler: "euler_ancestral", scheduler: "normal", skip: 2, w: 832, h: 1216 }],
-    [/big.?love/i, { steps: 30, cfg: 4, sampler: "dpmpp_sde", scheduler: "karras", skip: 2, w: 832, h: 1216 }],
-    [/illustrious|ilxl|noob/i, { steps: 28, cfg: 5, sampler: "euler_ancestral", scheduler: "normal", skip: 2, w: 832, h: 1216 }],
-    [/pony/i, { steps: 30, cfg: 5, sampler: "dpmpp_2m", scheduler: "karras", skip: 2, w: 832, h: 1216 }],
-    [/urpm|uberrealistic|v1-5|sd15|sd_15|realisticvision/i, { steps: 30, cfg: 7, sampler: "dpmpp_2m", scheduler: "karras", skip: 1, w: 512, h: 768 }],
-    [/xl/i, { steps: 30, cfg: 5, sampler: "dpmpp_2m", scheduler: "karras", skip: 1, w: 832, h: 1216 }]
+    [/cyber.?realistic.*pony/i, { steps: 30, cfg: 5, sampler: "dpmpp_sde", scheduler: "karras", skip: 2 }],
+    [/evermore/i, { steps: 30, cfg: 4.5, sampler: "euler_ancestral", scheduler: "normal", skip: 2 }],
+    [/big.?love/i, { steps: 30, cfg: 4, sampler: "dpmpp_sde", scheduler: "karras", skip: 2 }],
+    [/lightning|turbo|hyper|4steps|46step/i, { steps: 6, cfg: 2, sampler: "dpmpp_sde", scheduler: "karras" }],
+    [/dmd/i, { steps: 8, cfg: 1, sampler: "lcm", scheduler: "sgm_uniform" }],
+    [/lcm/i, { steps: 8, cfg: 1.5, sampler: "lcm", scheduler: "sgm_uniform" }]
   ];
   function presetFor(model) {
-    const p = PRESETS.find(([re]) => re.test(model || ""));
-    return p ? Object.assign({}, p[1]) : null;
+    if (!model) return null;
+    const p = PRESETS.find(([re]) => re.test(model));
+    return Object.assign({ hires: false }, BASE[family(model)], p ? p[1] : {});
   }
+
+  /* Le workflow complet que l'app envoie quand le déploiement n'a pas de graphe enregistré.
+     Option hires : agrandit ×1.5 puis repasse à 35 % pour affiner les détails. */
+  function buildWorkflow(j) {
+    const cfg = j.cfg != null ? j.cfg : 5, steps = j.steps || 30;
+    const sampler = j.sampler || "euler", scheduler = j.scheduler || "normal";
+    const ks = (latent, denoise, n) => ({ class_type: "KSampler", inputs: { model: ["1", 0], positive: ["3", 0], negative: ["4", 0],
+      latent_image: latent, seed: j.seed || 0, steps: n, cfg, sampler_name: sampler, scheduler, denoise } });
+    const wf = {
+      "1": { class_type: "CheckpointLoaderSimple", inputs: { ckpt_name: j.model || "" } },
+      "2": { class_type: "CLIPSetLastLayer", inputs: { clip: ["1", 1], stop_at_clip_layer: -Math.abs(j.skip || 1) } },
+      "3": { class_type: "CLIPTextEncode", inputs: { clip: ["2", 0], text: j.text || "" } },
+      "4": { class_type: "CLIPTextEncode", inputs: { clip: ["2", 0], text: j.neg || "" } },
+      "5": { class_type: "EmptyLatentImage", inputs: { width: j.w || 832, height: j.h || 1216, batch_size: 1 } },
+      "6": ks(["5", 0], 1, steps),
+      "7": { class_type: "VAEDecode", inputs: { samples: ["6", 0], vae: ["1", 2] } },
+      "8": { class_type: "SaveImage", inputs: { images: ["7", 0], filename_prefix: "studio" } }
+    };
+    if (j.hires) {
+      wf["9"] = { class_type: "ImageScaleBy", inputs: { image: ["7", 0], upscale_method: "lanczos", scale_by: 1.5 } };
+      wf["10"] = { class_type: "VAEEncode", inputs: { pixels: ["9", 0], vae: ["1", 2] } };
+      wf["11"] = ks(["10", 0], 0.35, Math.max(8, Math.round(steps * 0.6)));
+      wf["12"] = { class_type: "VAEDecode", inputs: { samples: ["11", 0], vae: ["1", 2] } };
+      wf["8"].inputs.images = ["12", 0];
+    }
+    return wf;
+  }
+  const TEMPLATE = buildWorkflow({ model: "", text: "", neg: "", skip: 2 });
 
   const SAMPLERS = ["euler", "euler_ancestral", "heun", "dpm_2", "dpm_2_ancestral", "lms", "dpm_fast", "dpm_adaptive",
     "dpmpp_2s_ancestral", "dpmpp_sde", "dpmpp_sde_gpu", "dpmpp_2m", "dpmpp_2m_sde", "dpmpp_2m_sde_gpu", "dpmpp_3m_sde",
     "ddpm", "lcm", "ddim", "uni_pc", "uni_pc_bh2"];
   const SCHEDULERS = ["normal", "karras", "exponential", "sgm_uniform", "simple", "ddim_uniform", "beta", "linear_quadratic", "kl_optimal"];
 
-  g.StudioCore = { analyse, buildOverrides, sampleOne, countChoices, readInfo, collectUrls, niceName, presetFor, SAMPLERS, SCHEDULERS };
+  g.StudioCore = { analyse, buildOverrides, buildWorkflow, TEMPLATE, family, FAMILIES, sampleOne, countChoices, readInfo,
+    collectUrls, niceName, presetFor, SAMPLERS, SCHEDULERS };
 })(typeof window !== "undefined" ? window : globalThis);

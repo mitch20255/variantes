@@ -1,16 +1,29 @@
-/* Garde l'app ouvrable sans réseau. Toujours la version en ligne d'abord, pour recevoir les mises à jour. */
-const CACHE = "studio-v1";
-const SHELL = ["./", "./index.html", "./core.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
+/* Garde l'app ouvrable sans réseau (toujours la version en ligne d'abord, pour les mises à jour)
+   et garde une copie des images générées : RunComfy les efface après 7 jours. */
+const CACHE = "studio-v2", IMAGES = "studio-images";
+const SHELL = ["./", "./index.html", "./core.js", "./modeles.json", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))));
+  e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE && x !== IMAGES).map(x => caches.delete(x)))));
   self.clients.claim();
 });
 self.addEventListener("fetch", e => {
-  const u = new URL(e.request.url);
-  if (e.request.method !== "GET" || u.origin !== location.origin) return;
-  e.respondWith(fetch(e.request).then(r => {
-    if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
+  const q = e.request, u = new URL(q.url);
+  if (q.method !== "GET") return;
+  if (u.origin !== location.origin) {
+    if (q.destination !== "image") return;
+    // Image RunComfy : la copie gardée d'abord, sinon on la télécharge et on la garde.
+    e.respondWith(caches.open(IMAGES).then(async c => {
+      const hit = await c.match(q.url);
+      if (hit) return hit;
+      const r = await fetch(q);
+      if (r.ok || r.type === "opaque") c.put(q.url, r.clone()).catch(() => {});
+      return r;
+    }));
+    return;
+  }
+  e.respondWith(fetch(q).then(r => {
+    if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(q, copy)); }
     return r;
-  }).catch(() => caches.match(e.request, { ignoreSearch: true })));
+  }).catch(() => caches.match(q, { ignoreSearch: true })));
 });

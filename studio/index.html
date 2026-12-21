@@ -119,6 +119,7 @@ nav.tabs button.on{color:var(--fg);border-color:var(--line);background:var(--car
           <label for="skip" id="l-skip">CLIP skip <select id="skip"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
           <label for="size" id="l-size">Format <select id="size"></select></label>
         </div>
+        <label class="check" for="hires" id="l-hires" hidden><input id="hires" type="checkbox"> Finition : agrandir ×1.5 et affiner (plus net, environ 2× plus long)</label>
         <label class="check" for="randseed"><input id="randseed" type="checkbox" checked> Seed au hasard</label>
         <label for="seed" id="l-seed" hidden>Seed (le même pour toutes, pour comparer)
           <input id="seed" type="number" inputmode="numeric">
@@ -180,7 +181,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const dur = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + " min " + String(s % 60).padStart(2, "0"); };
 const SIZES = [[832, 1216, "Portrait"], [896, 1152, "Portrait large"], [1024, 1024, "Carré"], [1216, 832, "Paysage"], [512, 768, "Portrait SD1.5"], [512, 512, "Carré SD1.5"]];
 
-let deps = [], dep = null, wf = null, an = null, info = null;
+let deps = [], dep = null, wf = null, an = null, info = null, auto = false, bundled = null;
 let running = false, jobs = [], ticker = null, started = 0, wake = null;
 let gal = [];                       // toutes les images, la plus récente d'abord
 const urlOf = new Map();            // id -> adresse affichable (blob local ou RunComfy)
@@ -252,9 +253,7 @@ function renderGallery() {
   g.innerHTML = "";
   $("galnb").textContent = gal.length ? "(" + gal.length + ")" : "";
   if (!gal.length) { $("galmsg").textContent = ""; g.innerHTML = '<p class="empty">Tes images apparaîtront ici.</p>'; return; }
-  const local = gal.filter(r => r.blob).length;
-  $("galmsg").textContent = gal.length + " image" + (gal.length > 1 ? "s" : "") +
-    (local < gal.length ? " · " + (gal.length - local) + " gardée(s) seulement 7 jours chez RunComfy : enregistre celles que tu veux garder." : " · gardées dans ce téléphone.");
+  $("galmsg").textContent = gal.length + " image" + (gal.length > 1 ? "s" : "") + ", gardée" + (gal.length > 1 ? "s" : "") + " dans l'app.";
   const frag = document.createDocumentFragment();
   for (const r of gal) frag.appendChild(tile(r, C.niceName(r.model)));
   g.appendChild(frag);
@@ -282,8 +281,10 @@ function showViewer() {
   $("vimg").alt = r.picks && r.picks.length ? r.picks.join(", ") : "Image générée";
   $("vcount").textContent = (vi + 1) + " / " + gal.length;
   const s = r.settings || {};
-  $("vtxt").textContent = C.niceName(r.model) + " · " + [s.steps && s.steps + " ét.", s.cfg != null && "CFG " + s.cfg, s.sampler, s.scheduler, s.skip && "skip " + s.skip, s.w && s.w + "×" + s.h, "seed " + s.seed].filter(Boolean).join(" · ") +
-    (r.picks && r.picks.length ? "\n" + r.picks.join(" · ") : "") + (r.blob ? "" : "\nPas encore dans le téléphone : touche Enregistrer.");
+  $("vtxt").textContent = C.niceName(r.model) + " · " + [s.steps && s.steps + " ét.", s.cfg != null && "CFG " + s.cfg, s.sampler, s.scheduler, s.skip && "skip " + s.skip, s.w && s.w + "×" + s.h, s.hires && "hires", "seed " + s.seed].filter(Boolean).join(" · ") +
+    (r.picks && r.picks.length ? "\n" + r.picks.join(" · ") : "") +
+    (r.blob ? "" : "\nPour l'avoir dans tes photos : Ouvrir, puis appui long sur l'image → Télécharger (RunComfy la garde 7 jours).");
+  $("vsave").textContent = r.blob ? "Enregistrer" : "Ouvrir";
   $("vprev").hidden = vi <= 0; $("vnext").hidden = vi >= gal.length - 1;
   $("vshare").hidden = !(navigator.canShare && r.blob);
 }
@@ -313,6 +314,7 @@ async function deleteCurrent() {
   if (!r || !confirm("Supprimer cette image de la galerie ?")) return;
   try { await dbDo("readwrite", s => s.delete(r.id)); } catch (e) {}
   if (urlOf.has(r.id) && r.blob) URL.revokeObjectURL(urlOf.get(r.id));
+  if (r.url && window.caches) caches.open("studio-images").then(c => c.delete(r.url)).catch(() => {});
   urlOf.delete(r.id);
   gal.splice(vi, 1);
   renderGallery();
@@ -344,7 +346,7 @@ async function connect() {
   $("connect").disabled = true;
   try {
     const list = await api("/deployments?includes=payload");
-    deps = (list || []).filter(d => d.is_enabled !== false && d.payload && d.payload.workflow_api_json)
+    deps = (list || []).filter(d => d.is_enabled !== false && d.payload)
       .sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
     if (!deps.length) throw new ApiError("Aucun workflow déployé. Dans RunComfy : ouvre ton workflow, puis « Deploy as API ».", 0);
     $("dep").innerHTML = "";
@@ -353,7 +355,11 @@ async function connect() {
       o.value = d.id; o.textContent = d.name || d.id;
       $("dep").appendChild(o);
     }
-    const last = store.get("studio:dep");
+    // Un déploiement qu'on n'avait jamais vu (ou premier lancement) : on le prend, c'est sûrement le nouveau.
+    const known = store.json("studio:connus", null);
+    const fresh = known ? deps.find(d => !known.includes(d.id)) : deps[0];
+    const last = fresh ? fresh.id : store.get("studio:dep");
+    store.setJson("studio:connus", deps.map(d => d.id));
     if (deps.some(d => d.id === last)) $("dep").value = last;
     $("s-key").hidden = true; $("s-form").hidden = false; $("gobar").hidden = false;
     pickDep();
@@ -368,23 +374,27 @@ async function connect() {
 function pickDep() {
   dep = deps.find(d => d.id === $("dep").value) || deps[0];
   store.set("studio:dep", dep.id);
-  wf = dep.payload.workflow_api_json;
+  auto = !dep.payload.workflow_api_json;
+  wf = auto ? C.TEMPLATE : dep.payload.workflow_api_json;
   an = C.analyse(wf);
-  info = store.json("studio:info:" + dep.id, null);
+  info = store.json("studio:info:" + dep.id, null) || (bundled && bundled[dep.workflow_id]) || null;
   fillLists();
-  const saved = store.get("studio:model:" + dep.id);
-  const opts = [...$("model").options].map(o => o.value);
-  $("model").value = opts.includes(saved) ? saved : (an.defaults.model || opts[0] || "");
+  const opts = [...$("model").options].map(o => o.value).filter(v => v !== "__autre");
+  const wanted = [store.get("studio:model:" + dep.id), an.defaults.model, store.get("studio:modele"),
+    opts.find(m => /cyberrealisticpony_v180/i.test(m)), opts.find(m => /cyberrealistic.*pony/i.test(m)), opts[0]];
+  $("model").value = wanted.find(m => m && opts.includes(m)) || "";
   $("pos").value = store.get("studio:pos") || an.defaults.pos || "";
   $("neg").value = store.get("studio:neg") || an.defaults.neg || "";
   $("l-skip").hidden = !skipAvailable();
   $("l-size").hidden = !an.latents.length;
+  $("l-hires").hidden = !auto;
   $("neg").closest("label").hidden = !an.neg;
   const probs = [];
   if (!an.pos) probs.push("je ne trouve pas la case du prompt");
   if (!an.loaders.length) probs.push("pas de chargeur de modèle");
   if (!skipAvailable()) probs.push("le CLIP skip ne peut pas être changé. Ajoute un nœud « CLIP Set Last Layer » au workflow si tu en as besoin");
-  $("depmsg").textContent = probs.length ? "Dans ce workflow : " + probs.join(" ; ") + "." : "";
+  $("depmsg").textContent = auto ? "Ce déploiement n'a pas de graphe enregistré : l'app envoie le sien (modèle, CLIP skip, réglages, finition)."
+    : probs.length ? "Dans ce workflow : " + probs.join(" ; ") + "." : "";
   loadSettings();
   updateVar(); updateGo();
   refreshInfo(dep);
@@ -393,7 +403,7 @@ function pickDep() {
 /* Liste complète des modèles installés : lue chez RunComfy (object_info), gardée en mémoire. */
 async function refreshInfo(d) {
   const url = d.payload.object_info_url;
-  if (!url) return;
+  if (!url || info || store.get("studio:noinfo:" + d.id) === url) return;
   try {
     const r = await fetch(url);
     if (!r.ok) return;
@@ -405,7 +415,7 @@ async function refreshInfo(d) {
     fillLists();
     ensureModelOption(keep.model); $("model").value = keep.model;
     setSelect("sampler", keep.sampler); setSelect("scheduler", keep.scheduler);
-  } catch (e) { /* la liste du workflow suffit */ }
+  } catch (e) { store.set("studio:noinfo:" + d.id, url); /* la liste du workflow suffit */ }
 }
 
 function modelList() {
@@ -416,14 +426,22 @@ function modelList() {
 function fillLists() {
   const ms = $("model");
   ms.innerHTML = "";
-  for (const m of modelList()) {
-    const o = document.createElement("option"); o.value = m; o.textContent = C.niceName(m); ms.appendChild(o);
-  }
+  const list = modelList();
+  const opt = m => { const o = document.createElement("option"); o.value = m; o.textContent = C.niceName(m); return o; };
+  if (list.length > 12) {
+    for (const [fam, label] of C.FAMILIES) {
+      const part = list.filter(m => C.family(m) === fam);
+      if (!part.length) continue;
+      const g = document.createElement("optgroup"); g.label = label + " (" + part.length + ")";
+      part.forEach(m => g.appendChild(opt(m)));
+      ms.appendChild(g);
+    }
+  } else list.forEach(m => ms.appendChild(opt(m)));
   const other = document.createElement("option"); other.value = "__autre"; other.textContent = "+ Autre modèle (taper son nom)…"; ms.appendChild(other);
   ms.disabled = !an.loaders.length;
   const n = ms.options.length - 1;
   $("modelmsg").hidden = false;
-  $("modelmsg").textContent = an.loaders.length ? n + " modèle" + (n > 1 ? "s" : "") + " dans ce workflow." : "Ce workflow n'a pas de modèle à changer.";
+  $("modelmsg").textContent = an.loaders.length ? n + " modèle" + (n > 1 ? "s" : "") + (auto ? " installés sur cette machine." : " dans ce workflow.") : "Ce workflow n'a pas de modèle à changer.";
   fillSelect("sampler", (info && info.samplers) || C.SAMPLERS);
   fillSelect("scheduler", (info && info.schedulers) || C.SCHEDULERS);
   const sz = $("size"); sz.innerHTML = "";
@@ -458,6 +476,7 @@ function onModel() {
     ensureModelOption(name); $("model").value = name;
   }
   store.set("studio:model:" + dep.id, $("model").value);
+  store.set("studio:modele", $("model").value);
   loadSettings();
 }
 
@@ -467,7 +486,8 @@ function currentSettings() {
   return {
     steps: parseInt($("steps").value, 10) || null, cfg: $("cfg").value === "" ? null : parseFloat($("cfg").value),
     sampler: $("sampler").value || null, scheduler: $("scheduler").value || null,
-    skip: skipAvailable() ? parseInt($("skip").value, 10) : null, w: w || null, h: h || null
+    skip: skipAvailable() ? parseInt($("skip").value, 10) : null, w: w || null, h: h || null,
+    hires: auto ? $("hires").checked : false
   };
 }
 function fillSettings(s) {
@@ -478,6 +498,7 @@ function fillSettings(s) {
   setSelect("sampler", v("sampler")); setSelect("scheduler", v("scheduler"));
   $("skip").value = String(v("skip") || 2);
   if (v("w") && v("h")) setSelect("size", v("w") + "x" + v("h"));
+  $("hires").checked = !!s.hires;
   updateResume();
 }
 function loadSettings() {
@@ -493,7 +514,7 @@ function skipAvailable() { return !!an && (an.clip.length > 0 || (an.canInject &
 function updateResume() {
   const s = currentSettings();
   $("resume").textContent = [s.steps && s.steps + " étapes", s.cfg != null && "CFG " + s.cfg, s.sampler, s.scheduler,
-    s.skip && "skip " + s.skip, !$("l-size").hidden && s.w && s.w + "×" + s.h, $("randseed").checked ? "seed au hasard" : "seed " + $("seed").value].filter(Boolean).join(" · ");
+    s.skip && "skip " + s.skip, !$("l-size").hidden && s.w && s.w + "×" + s.h, s.hires && "finition hires", $("randseed").checked ? "seed au hasard" : "seed " + $("seed").value].filter(Boolean).join(" · ");
 }
 function updateVar() {
   const n = C.countChoices($("pos").value);
@@ -586,13 +607,14 @@ async function attempt(job) {
   if (!job.rid) {
     if (job.inject && store.get("studio:noinject:" + d) === "1") { job.inject = false; job.meta.settings.skip = null; }
     const depObj = deps.find(x => x.id === d);
-    const w = depObj.payload.workflow_api_json, a = C.analyse(w);
-    const overrides = C.buildOverrides(w, a, { ...job.meta.settings, text: job.meta.text, neg: job.meta.neg, model: job.meta.model, inject: job.inject });
+    const w = depObj.payload.workflow_api_json, a = w ? C.analyse(w) : null;
+    const j = { ...job.meta.settings, text: job.meta.text, neg: job.meta.neg, model: job.meta.model, inject: job.inject };
+    const body = w ? { overrides: C.buildOverrides(w, a, j) } : { workflow_api_json: C.buildWorkflow(j) };
     for (let tries = 0; ; tries++) {
       if (!running) throw CANCELLED;
       try {
         job.label = "Envoi";
-        const sub = await api("/deployments/" + d + "/inference", { method: "POST", body: JSON.stringify({ overrides }) });
+        const sub = await api("/deployments/" + d + "/inference", { method: "POST", body: JSON.stringify(body) });
         job.rid = sub.request_id; job.t = Date.now(); savePending();
         break;
       } catch (e) {
@@ -701,7 +723,7 @@ for (const b of document.querySelectorAll("nav.tabs button")) b.addEventListener
 $("connect").addEventListener("click", connect);
 $("dep").addEventListener("change", pickDep);
 $("model").addEventListener("change", onModel);
-for (const id of ["steps", "cfg", "sampler", "scheduler", "skip", "size"]) $(id).addEventListener("change", saveSettings);
+for (const id of ["steps", "cfg", "sampler", "scheduler", "skip", "size", "hires"]) $(id).addEventListener("change", saveSettings);
 $("randseed").addEventListener("change", () => { $("l-seed").hidden = $("randseed").checked; if (!$("seed").value) $("seed").value = rid64(); updateResume(); });
 $("seed").addEventListener("input", updateResume);
 $("conseil").addEventListener("click", () => { const m = $("model").value; fillSettings(C.presetFor(m) || {}); saveSettings(); });
@@ -734,7 +756,12 @@ $("vzone").addEventListener("touchend", e => {
 tab(store.get("studio:tab") === "galerie" ? "galerie" : "creer");
 updateGo();
 loadGallery();
-if (store.get("token")) connect(); else $("s-key").hidden = false;
+/* Listes de modèles embarquées (RunComfy ne laisse pas une page web lire la sienne). */
+fetch("modeles.json", { cache: "no-cache" }).then(r => r.json()).catch(() => ({})).then(b => {
+  bundled = b || {};
+  if (store.get("token")) connect(); else $("s-key").hidden = false;
+});
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 </script>
 </body>
 </html>
