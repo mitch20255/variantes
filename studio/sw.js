@@ -1,6 +1,6 @@
 /* Garde l'app ouvrable sans réseau (toujours la version en ligne d'abord, pour les mises à jour)
    et garde une copie des images générées : RunComfy les efface après 7 jours. */
-const CACHE = "studio-v2", IMAGES = "studio-images";
+const CACHE = "studio-v3", IMAGES = "studio-images";
 const SHELL = ["./", "./index.html", "./core.js", "./modeles.json", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
@@ -26,4 +26,13 @@ self.addEventListener("fetch", e => {
     if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(q, copy)); }
     return r;
   }).catch(() => caches.match(q, { ignoreSearch: true })));
+});
+
+/* Toucher la notification « image prête » ramène dans l'app. */
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
+    const c = list.find(x => new URL(x.url).pathname.startsWith(new URL(self.registration.scope).pathname));
+    return c ? c.focus() : self.clients.openWindow(self.registration.scope);
+  }));
 });

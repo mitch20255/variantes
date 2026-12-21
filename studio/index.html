@@ -140,6 +140,7 @@ nav.tabs button.on{color:var(--fg);border-color:var(--line);background:var(--car
         </div>
         <label class="check" for="hires" id="l-hires" hidden><input id="hires" type="checkbox"> Finition : agrandir ×1.5 et affiner (plus net, environ 2× plus long)</label>
         <label class="check" for="randseed"><input id="randseed" type="checkbox" checked> Seed au hasard</label>
+        <label class="check" for="alerte"><input id="alerte" type="checkbox" checked> 🔔 Son et vibration quand la 1re image arrive, et à la fin</label>
         <label for="seed" id="l-seed" hidden>Seed (le même pour toutes, pour comparer)
           <input id="seed" type="number" inputmode="numeric">
         </label>
@@ -217,7 +218,7 @@ const dur = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) +
 const SIZES = [[832, 1216, "Portrait"], [896, 1152, "Portrait large"], [1024, 1024, "Carré"], [1216, 832, "Paysage"], [512, 768, "Portrait SD1.5"], [512, 512, "Carré SD1.5"]];
 
 let deps = [], dep = null, wf = null, an = null, info = null, auto = false, bundled = null;
-let running = false, jobs = [], ticker = null, started = 0, wake = null;
+let running = false, jobs = [], ticker = null, started = 0, wake = null, premiere = false;
 let gal = [];                       // toutes les images, la plus récente d'abord
 const urlOf = new Map();            // id -> adresse affichable (blob local ou RunComfy)
 
@@ -582,6 +583,7 @@ function savePending() {
 
 async function generate() {
   if (running || !an || !an.pos) return;
+  prepAlerte();
   const s = currentSettings();
   const tpl = $("pos").value, neg = $("neg").value, model = an.loaders.length ? $("model").value : null;
   const fixed = !$("randseed").checked;
@@ -600,7 +602,7 @@ async function generate() {
 
 function start(batch) {
   jobs = jobs.filter(j => !j.done).concat(batch);
-  running = true; started = started && jobs.length > batch.length ? started : Date.now();
+  running = true; premiere = false; started = started && jobs.length > batch.length ? started : Date.now();
   updateGo(); savePending();
   clearInterval(ticker); ticker = setInterval(tick, 1000); tick();
   keepAwake();
@@ -618,6 +620,9 @@ function finish() {
     $("genmsg").className = "msg " + (bad ? "bad" : "ok");
     $("genmsg").textContent = bad ? ok + " réussie(s), " + bad + " échec(s)." + (jobs.find(j => j.failed).err ? " " + jobs.find(j => j.failed).err : "")
       : "Terminé : " + ok + " image(s), aussi dans la Galerie.";
+    // Une seule image : l'alerte de la 1re a déjà sonné.
+    if (bad) alerte("Studio : " + bad + " image(s) en échec", ok + " réussie(s).", SONS.echec);
+    else if (jobs.length > 1) alerte("Studio : série terminée", ok + " images prêtes.", SONS.fin);
   }
   running = false; jobs = []; started = 0; savePending(); updateGo(); releaseAwake();
 }
@@ -706,6 +711,7 @@ async function runJob(job) {
       $("serie").prepend(t);
     }
     job.done = true;
+    if (!premiere && running) { premiere = true; alerte("Studio : ta première image est prête", "Touche pour la voir.", SONS.premiere); }
   } catch (e) {
     job.done = true;
     if (e === CANCELLED) { job.ph.textContent = "Annulée"; return; }
@@ -713,7 +719,7 @@ async function runJob(job) {
     job.failed = true;
     job.err = funds ? "Plus de crédit chez RunComfy : recharge ton compte, puis relance." : e.message;
     job.ph.textContent = "Échec : " + job.err; job.ph.classList.add("bad");
-    if (funds && running) { await stop(); $("genmsg").className = "msg bad"; $("genmsg").textContent = job.err; }
+    if (funds && running) { await stop(); $("genmsg").className = "msg bad"; $("genmsg").textContent = job.err; alerte("Studio : plus de crédit RunComfy", job.err, SONS.echec); }
   } finally { savePending(); }
 }
 
@@ -736,6 +742,48 @@ function resumePending() {
   const batch = list.map(p => { const job = { meta: p.meta, rid: p.rid, t: p.t, inject: !!p.inject, label: "Reprise" }; card(job); return job; });
   $("genmsg").textContent = "Je reprends " + batch.length + " image(s) commencée(s) avant.";
   start(batch);
+}
+
+/* ---------- Alerte : bip, vibration, et notification si l'app est en arrière-plan ---------- */
+const SONS = {
+  premiere: { notes: [880, 1320], vib: [200, 100, 200] },
+  fin: { notes: [660, 880, 1100], vib: [100, 80, 100, 80, 300] },
+  echec: { notes: [440, 300], vib: [500] },
+};
+let audio = null;
+function prepAlerte() {
+  // Le son et la permission doivent être demandés pendant un toucher : on le fait sur « Générer ».
+  if (!$("alerte").checked) return;
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === "suspended") audio.resume(); } catch (e) {}
+  try { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => {}); } catch (e) {}
+}
+function bip(notes) {
+  if (!audio) return;
+  try {
+    if (audio.state === "suspended") audio.resume();
+    let t = audio.currentTime + 0.03;
+    for (const f of notes) {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.5, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+      o.connect(g); g.connect(audio.destination);
+      o.start(t); o.stop(t + 0.3); t += 0.2;
+    }
+  } catch (e) {}
+}
+async function alerte(titre, texte, son) {
+  if (!$("alerte").checked) return;
+  bip(son.notes);
+  try { if (navigator.vibrate) navigator.vibrate(son.vib); } catch (e) {}
+  // Notification discrète (sans l'image ni le prompt) seulement si tu es ailleurs que dans l'app.
+  if (document.visibilityState !== "hidden" || !("Notification" in window) || Notification.permission !== "granted") return;
+  try {
+    const r = "serviceWorker" in navigator && await navigator.serviceWorker.getRegistration();
+    if (r) await r.showNotification(titre, { body: texte, icon: "icon-192.png", badge: "icon-192.png", tag: "studio", renotify: true, vibrate: son.vib });
+    else new Notification(titre, { body: texte, icon: "icon-192.png", tag: "studio" });
+  } catch (e) {}
 }
 
 async function keepAwake() { try { if ("wakeLock" in navigator && !wake) wake = await navigator.wakeLock.request("screen"); } catch (e) {} }
@@ -842,6 +890,11 @@ $("model").addEventListener("change", onModel);
 for (const id of ["steps", "cfg", "sampler", "scheduler", "skip", "size", "hires"]) $(id).addEventListener("change", saveSettings);
 $("randseed").addEventListener("change", () => { $("l-seed").hidden = $("randseed").checked; if (!$("seed").value) $("seed").value = rid64(); updateResume(); });
 $("seed").addEventListener("input", updateResume);
+$("alerte").checked = store.get("studio:alerte") !== "0";
+$("alerte").addEventListener("change", () => {
+  store.set("studio:alerte", $("alerte").checked ? "1" : "0");
+  if ($("alerte").checked) { prepAlerte(); bip(SONS.premiere.notes); try { navigator.vibrate && navigator.vibrate(SONS.premiere.vib); } catch (e) {} }
+});
 $("conseil").addEventListener("click", () => { const m = $("model").value; fillSettings(C.presetFor(m) || {}); saveSettings(); });
 $("pos").addEventListener("input", () => { updateVar(); store.set("studio:pos", $("pos").value); });
 $("neg").addEventListener("input", () => store.set("studio:neg", $("neg").value));
