@@ -284,9 +284,10 @@
     { id: "cheveux", label: "Cheveux", options: [
       ["noirs", "Noirs longs", "long black hair"], ["miel", "Blond miel", "long honey blonde hair"], ["auburn", "Auburn ondulés", "wavy auburn hair"],
       ["platine", "Platine", "platinum blonde hair"], ["brun", "Brun chocolat", "long chocolate brown hair"]] },
-    { id: "taille", label: "Taille des seins", options: [
-      ["huge", "Énormes", "(huge breasts:1.4)"], ["gig", "Gigantesques", "(gigantic breasts:1.4)"],
-      ["gigplus", "Gigantesques +", "(gigantic breasts:1.6), (colossal breasts:1.2)"]] },
+    // Curseur : de « huge » à « gigantic », jamais plus.
+    { id: "taille", label: "Taille des seins", range: true, options: [
+      ["huge1", "Énormes", "(huge breasts:1.2)"], ["huge", "Énormes +", "(huge breasts:1.45)"], ["gig", "Gigantesques", "(gigantic breasts:1.3)"],
+      ["gig2", "Gigantesques +", "(gigantic breasts:1.5)"], ["gigplus", "Gigantesques max", "(gigantic breasts:1.7)"]] },
     { id: "forme", label: "Forme des seins", options: [
       ["goutte", "Goutte (teardrop)", "(teardrop breasts:1.3)"], ["lourds", "Lourds et mous", "(soft heavy breasts:1.3)"],
       ["pointus", "Pointus, projetés", "(pointy breasts:1.3), projected breasts"], ["larges", "Larges", "(wide breasts:1.3), full upper chest"],
@@ -335,12 +336,14 @@
     "(obese, belly rolls:1.2), (tan lines:1.5), tanlines, 1boy, male, 2girls, wide-angle lens, fisheye, close-up, cropped, out of frame, dripping, " +
     "matte skin, flat lighting, bad anatomy, bad hands, extra limbs, clothes, text, watermark";
 
-  function composePrompt(sel, fam) {
+  /* extra : tes chips à toi, par bloc { forme: [[id, label, tags], …] }. */
+  const optionsOf = (b, extra) => b.options.concat((extra && extra[b.id]) || []);
+  function composePrompt(sel, fam, extra) {
     fam = QUALITY[fam] ? fam : "pony";
     const pos = [QUALITY[fam][0], "1girl, solo", fam === "illus" ? "(mature female:1.4), adult" : "(mature female:1.2), adult woman",
       "gorgeous face, looking at viewer"];
     for (const b of GEN) {
-      const chosen = b.options.filter(o => (sel[b.id] || []).includes(o[0])).map(o => o[2]);
+      const chosen = optionsOf(b, extra).filter(o => (sel[b.id] || []).includes(o[0])).map(o => o[2]);
       if (b.id === "taille") pos.push("completely nude");
       if (chosen.length === 1 || (b.stack && chosen.length)) pos.push(chosen.join(", "));
       else if (chosen.length > 1) pos.push("{" + chosen.join("|") + "}");
@@ -356,14 +359,111 @@
     const sel = {};
     for (const b of GEN) {
       const ids = b.options.map(o => o[0]);
+      if (b.range) continue;
       sel[b.id] = b.stack ? pick(ids, 2 + Math.floor(rnd() * 2)) : pick(ids, 1 + Math.floor(rnd() * 2));
     }
-    sel.taille = pick(["gig", "gigplus"], 1);
+    sel.taille = pick(["gig", "gig2", "gigplus"], 1);
     sel.bronzage = ["leger"];
     if (!sel.haut.includes("touchent")) sel.haut.push("touchent");
     return sel;
   }
 
-  g.StudioCore = { GEN, GEN_DEFAULT, composePrompt, surprise, analyse, buildOverrides, buildWorkflow, TEMPLATE, family, FAMILIES, sampleOne, countChoices, readInfo,
+  /* ---------- Lou : le chat, qui tourne sur la machine RunComfy (modèle de texte qui voit les images) ---------- */
+  const LOU_MODEL = "gemma-3-12b-it-heretic-v2_fp8_e4m3fn.safetensors";
+  const LOU_SYS = [
+    "Tu es Lou, le complice de Michel dans Studio, son app d'images (modèles Pony et SDXL réalistes). Tu parles français du Québec : chaleureux, taquin, enthousiaste, phrases courtes, tu le tutoies. Tu ne fais jamais la morale.",
+    "Ton travail : modifier son prompt positif selon ce qu'il demande, et commenter l'image s'il en joint une (dis franchement ce qui marche et ce qui cloche).",
+    "Règles du prompt :",
+    "- Tags courts en anglais, séparés par des virgules (style Danbooru). Pas de phrases.",
+    "- Garde les tags de qualité du début et tout ce qu'il n'a pas demandé de changer.",
+    "- Quand il demande un changement, fais-le vraiment : nouvelle pose = remplace les tags de pose ; nouveau décor = enlève l'ancien (bed, pillow, sheets, window…) et mets le nouveau ; nouvelle lumière = remplace l'ancienne.",
+    "- Elle est toujours complètement nue (completely nude), sauf s'il demande un vêtement.",
+    "- Jamais deux fois le même tag. Pas de guillemets.",
+    "- Poids : (tag:1.3). « Plus » : monte le poids de 0.1 à 0.2, maximum 1.7. « Moins » : baisse-le.",
+    "- Taille des seins : entre (huge breasts) et (gigantic breasts:1.7). Jamais colossal ni plus gros.",
+    "- Toujours petites aréoles pâles : (small areolae:1.7), (pale areolae:1.3).",
+    "- Toujours une seule femme adulte : 1girl, solo, (mature female:1.2), adult woman. Jamais rien qui la rajeunit.",
+    "- Solo seulement : pas d'homme, pas d'acte sexuel.",
+    "- Pour varier d'une image à l'autre : {option a|option b}.",
+    "Vocabulaire qu'il aime : (teardrop breasts:1.3), (breasts merging into shoulders:1.3), (sharp V cleavage:1.2), (sharp inverted V under breasts:1.2), (breasts touching:1.2), (glossy skin:1.3), (latex-like skin:1.2), specular highlights, (oiled skin:1.3), (light tan:0.8), (even skin tone:1.2), (side lighting:1.2), rim lighting, hard shadows, lying on back, arms behind head, spread legs, straight body, centered, cowboy shot, slim thick, curvy fit, narrow waist, wide hips, thick thighs.",
+    "Réponds exactement dans ce format :",
+    "<reponse>ton message à Michel, 1 à 3 phrases</reponse>",
+    "<positif>le prompt positif complet, modifié</positif>",
+    "S'il jase seulement, sans rien demander de changer, laisse <positif></positif> vide.",
+    "Exemple. Michel : « mets-la debout dans une douche » → <reponse>Go, la douche! L'eau va faire briller sa peau encore plus.</reponse><positif>…mêmes tags…, standing, arms behind head, contrapposto, in shower, wet skin, water droplets, steam, glass shower wall, …mêmes tags de lumière…</positif> (le lit, l'oreiller et les draps sont partis)."
+  ].join("\n");
+  /* Le message envoyé : le prompt actuel, les derniers échanges, puis la demande. */
+  function louPrompt(pos, history, text, hasImage) {
+    const h = (history || []).filter(m => m.text).slice(-6)
+      .map(m => (m.who === "lou" ? "Lou : " : "Michel : ") + String(m.text).slice(0, 400)).join("\n");
+    return "Prompt actuel :\n" + (pos || "(vide)") + "\n\n" + (h ? "Conversation jusqu'ici :\n" + h + "\n\n" : "") +
+      (hasImage ? "Michel a joint une de ses images (elle est jointe).\n" : "") + "Michel : « " + text + " »";
+  }
+  function louWorkflow(o) {
+    const w = {
+      "1": { class_type: "CLIPLoader", inputs: { clip_name: o.model || LOU_MODEL, type: "ltxv" } },
+      "3": { class_type: "StringConstantMultiline", inputs: { string: o.system || LOU_SYS, strip_newlines: false } },
+      "4": { class_type: "TextGenerate", inputs: { clip: ["1", 0], prompt: o.prompt, max_length: 700, system_prompt: ["3", 0],
+        sampling_mode: "on", "sampling_mode.temperature": 0.7, "sampling_mode.top_k": 64, "sampling_mode.top_p": 0.95,
+        "sampling_mode.min_p": 0.05, "sampling_mode.repetition_penalty": 1.05, "sampling_mode.seed": (o.seed || 0) % 1000000,
+        thinking: false, use_default_template: true, mtp: "off" } },
+      "5": { class_type: "PreviewAny", inputs: { source: ["4", 0] } }
+    };
+    if (o.image) { w["2"] = { class_type: "LoadImage", inputs: { image: o.image } }; w["4"].inputs.image = ["2", 0]; }
+    return w;
+  }
+  function textOf(outputs) {
+    let t = null;
+    const walk = v => {
+      if (t != null || !v || typeof v !== "object") return;
+      if (Array.isArray(v.text) && typeof v.text[0] === "string") { t = v.text.join("\n"); return; }
+      if (typeof v.text === "string") { t = v.text; return; }
+      Object.values(v).forEach(walk);
+    };
+    walk(outputs);
+    return t;
+  }
+  /* Découpe aux virgules, sans couper dans (…) ni {…}. */
+  function splitTags(p) {
+    const out = []; let cur = "", depth = 0;
+    for (const ch of String(p || "")) {
+      if (ch === "(" || ch === "{" || ch === "[") depth++;
+      if (ch === ")" || ch === "}" || ch === "]") depth = Math.max(0, depth - 1);
+      if (ch === "," && depth === 0) { out.push(cur.trim()); cur = ""; } else cur += ch;
+    }
+    out.push(cur.trim());
+    return out.filter(Boolean);
+  }
+  /* Garde-fous, quoi que le modèle écrive : une seule femme adulte, solo, taille plafonnée à gigantic. */
+  const INTERDIT = /\b(child|children|kids?|teens?|teenage[rd]?|loli|lolita|underage|minors?|young|little girl|schoolgirl|school uniform|petite|shota|toddler|baby ?face|preteen|jailbait|flat chest|aged? ?1[0-7]|1[0-7] ?(yo|years? old)|1boy|[2-9]boys|[2-9]girls|multiple girls|males?|man|men|penis|sex|cum|fellatio|paizuri|penetration|vaginal|anal|oral|handjob|colossal|hyper breasts)\b/i;
+  function sanitizePrompt(p) {
+    const tags = [];
+    for (let t of splitTags(p)) {
+      t = t.replace(/(gigantic breasts:)(\d+(?:\.\d+)?)/i, (m, a, w) => a + Math.min(1.7, parseFloat(w)));
+      const br = t.match(/^\{([\s\S]*)\}$/);
+      if (br) {
+        const opts = br[1].split("|").filter(o => !INTERDIT.test(o));
+        if (!opts.length) continue;
+        t = opts.length > 1 ? "{" + opts.join("|") + "}" : opts[0];
+      } else if (INTERDIT.test(t)) continue;
+      tags.push(t);
+    }
+    if (!tags.some(t => /mature female|adult/i.test(t))) {
+      const i = tags.findIndex(t => /\bsolo\b|1girl/i.test(t));
+      tags.splice(i >= 0 ? i + 1 : 0, 0, "(mature female:1.2), adult woman");
+    }
+    if (!tags.some(t => /1girl/i.test(t))) tags.splice(0, 0, "1girl, solo");
+    return tags.join(", ");
+  }
+  function parseLou(raw) {
+    const t = String(raw || "");
+    const get = tag => { const m = t.match(new RegExp("<" + tag + ">([\\s\\S]*?)(?:</" + tag + ">|$)", "i")); return m ? m[1].trim() : null; };
+    let text = get("r[ée]ponse");
+    if (text == null) text = t.replace(/<positif>[\s\S]*$/i, "").replace(/<[^>]+>/g, "").trim();
+    const pos = get("positif");
+    return { text: text.replace(/<[^>]+>/g, "").trim() || "…", pos: pos && pos.replace(/<[^>]+>/g, "").trim() ? sanitizePrompt(pos.replace(/<[^>]+>/g, "").trim()) : null };
+  }
+
+  g.StudioCore = { LOU_MODEL, LOU_SYS, louPrompt, louWorkflow, textOf, splitTags, sanitizePrompt, parseLou, GEN, GEN_DEFAULT, optionsOf, composePrompt, surprise, analyse, buildOverrides, buildWorkflow, TEMPLATE, family, FAMILIES, sampleOne, countChoices, readInfo,
     collectUrls, niceName, presetFor, SAMPLERS, SCHEDULERS };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -13,7 +13,7 @@
 /* Une colonne pour le pouce : modèle, prompts, réglages repliés, gros bouton. Galerie dans le 2e onglet. */
 :root{
   --bg:#0f1118; --card:#181b25; --field:#10121a; --fg:#eceef6; --muted:#9aa1b8; --line:#2b3042;
-  --accent:#8b9bff; --accent-fg:#0f1118; --bad:#ff8a80; --ok:#6fd6a0;
+  --accent:#8b9bff; --accent-fg:#0f1118; --bad:#ff8a80; --ok:#6fd6a0; --me:#252b55; --me-line:#3a4290;
   --font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --nav:64px;
   color-scheme:dark;
 }
@@ -67,7 +67,7 @@ details>div{display:flex;flex-direction:column;gap:12px}
 .tile .ph.bad{color:var(--bad)}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;gap:8px;padding:8px max(16px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
   background:rgba(15,17,24,.96);border-top:1px solid var(--line)}
-nav.tabs button{flex:1;background:transparent;color:var(--muted);border:1px solid transparent}
+nav.tabs button{flex:1;background:transparent;color:var(--muted);border:1px solid transparent;white-space:nowrap;padding:12px 6px}
 nav.tabs button.on{color:var(--fg);border-color:var(--line);background:var(--card)}
 #viewer{position:fixed;inset:0;z-index:20;background:#000;display:flex;flex-direction:column}
 .vtop{display:flex;align-items:center;justify-content:space-between;padding:max(8px,env(safe-area-inset-top)) 12px 8px;color:#ddd}
@@ -79,7 +79,7 @@ nav.tabs button.on{color:var(--fg);border-color:var(--line);background:var(--car
 .vinfo{padding:10px 14px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;background:#0b0c11}
 .vinfo .msg{max-height:5.8em;overflow:auto;font-size:.82rem;white-space:pre-line}
 .empty{text-align:center;color:var(--muted);padding:40px 12px}
-#sheet{position:fixed;inset:0;z-index:15;background:var(--bg);display:flex;flex-direction:column}
+#sheet,#comp,#pick{position:fixed;inset:0;z-index:15;background:var(--bg);display:flex;flex-direction:column}
 .sh-top{display:flex;align-items:center;justify-content:space-between;padding:max(10px,env(safe-area-inset-top)) 12px 4px 16px}
 .sh-top h2{font-size:1.15rem;margin:0}
 .sh-top button{background:transparent;color:var(--fg);font-size:1.4rem;min-width:48px}
@@ -94,6 +94,44 @@ nav.tabs button.on{color:var(--fg);border-color:var(--line);background:var(--car
 .chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:650}
 .sh-bottom{display:flex;gap:10px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--card)}
 .sh-bottom>*{flex:1}
+.chip.add{border-style:dashed;color:var(--muted)}
+.chip.mine{border-color:var(--accent)}
+.chip-x{min-height:42px;min-width:36px;padding:0 6px;margin-left:-6px;background:transparent;color:var(--muted);font-weight:500}
+.addrow{display:flex;gap:8px;margin-top:8px}
+.addrow input{flex:1}
+.addrow button{flex:none}
+.range{display:flex;flex-direction:column;gap:6px}
+.range input{padding:0;accent-color:var(--accent);height:36px}
+.range .val{font-weight:650;color:var(--fg)}
+.tile .cap{position:absolute;left:0;right:0;bottom:0;padding:14px 6px 5px;font-size:.7rem;font-weight:600;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.8));text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mlist{display:flex;flex-direction:column;gap:2px}
+.mlist .check{padding:8px 4px;border-bottom:1px solid var(--line);font-size:.95rem;overflow-wrap:anywhere}
+.mlist h4{margin:12px 0 4px;font-size:.8rem;color:var(--muted);font-weight:600}
+.lou-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.lou-head .msg{flex:1}
+.lou-head button{flex:none}
+.lou-msgs{display:flex;flex-direction:column;gap:10px;min-height:30vh}
+.bub{max-width:88%;padding:10px 12px;border-radius:14px;background:var(--card);border:1px solid var(--line);white-space:pre-line;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:6px}
+.bub.moi{align-self:flex-end;background:var(--me);border-color:var(--me-line)}
+.bub.lou{align-self:flex-start}
+.bub.bad{border-color:var(--bad)}
+.bub .who{font-size:.75rem;color:var(--muted);font-weight:650}
+.bub img{display:block;width:110px;aspect-ratio:2/3;object-fit:cover;border-radius:8px}
+.bub code{font:inherit;font-size:.8rem;color:var(--muted);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:8px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.bub code.open{display:block}
+.bub .row button{min-height:42px}
+.lou-in{position:sticky;bottom:calc(var(--nav) + 10px + env(safe-area-inset-bottom));z-index:5;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px;display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.lou-in .row{align-items:flex-end;gap:8px}
+.lou-in .row>*{flex:none}
+.lou-in .row>textarea{flex:1 1 auto;width:auto}
+.lou-in textarea{flex:1 1 auto;min-height:48px;height:48px;max-height:140px;resize:none;padding:11px 12px}
+.lou-in .icon{min-width:48px;padding:0;font-size:1.2rem}
+.quick{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.quick::-webkit-scrollbar{display:none}
+.quick .chip{flex:none;min-height:38px;padding:6px 12px;font-size:.86rem}
+#lou-att{display:flex;align-items:center;gap:10px;font-size:.85rem;color:var(--muted)}
+#lou-att img{width:40px;height:56px;object-fit:cover;border-radius:6px}
+#lou-att button{min-height:36px;padding:4px 10px;margin-left:auto}
 .fav{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
 .fav b{font-size:.98rem;overflow-wrap:anywhere}
 .fav p{margin:0;font-size:.84rem;color:var(--muted);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
@@ -123,6 +161,7 @@ nav.tabs button.on{color:var(--fg);border-color:var(--line);background:var(--car
       <textarea id="pos" spellcheck="false" placeholder="Tes tags… Les choix entre accolades {a|b|c} changent à chaque image."></textarea>
     </label>
     <div class="row"><button id="ouvrir-gen" class="second small">✨ Créer un prompt</button><button id="ouvrir-fav" class="second small">★ Mes prompts</button></div>
+    <div class="row"><button id="ouvrir-comp" class="second small">⚖️ Comparer des modèles</button></div>
     <p id="varmsg" class="msg" hidden></p>
     <label for="neg">Prompt négatif
       <textarea id="neg" class="short" spellcheck="false"></textarea>
@@ -166,9 +205,20 @@ nav.tabs button.on{color:var(--fg);border-color:var(--line);background:var(--car
   <div id="galerie" class="grid"></div>
 </div>
 
+<div id="v-lou" class="view" hidden>
+  <div class="lou-head"><p class="msg">Lou tourne sur ta machine RunComfy : il voit tes images et ne censure pas. Il répond en 30 s environ, ou 5 à 8 min si la machine dort.</p><button id="lou-new" class="second small">Effacer</button></div>
+  <div id="lou-msgs" class="lou-msgs" aria-live="polite"></div>
+  <div class="lou-in">
+    <div id="lou-att" hidden><img id="lou-att-img" alt="Image jointe"><span>Image jointe</span><button id="lou-att-x" class="second small">Retirer</button></div>
+    <div class="quick" id="lou-quick"></div>
+    <div class="row"><button id="lou-pick" class="second icon" aria-label="Joindre une image">🖼️</button><textarea id="lou-txt" rows="1" placeholder="Dis-moi ce que tu veux changer…" aria-label="Message à Lou"></textarea><button id="lou-send" class="icon" aria-label="Envoyer">➤</button></div>
+  </div>
+</div>
+
 <nav class="tabs">
   <button data-tab="creer" class="on">Créer</button>
   <button data-tab="galerie">Galerie <span id="galnb"></span></button>
+  <button data-tab="lou">💬 Lou</button>
 </nav>
 
 <div id="viewer" hidden role="dialog" aria-modal="true" aria-label="Image">
@@ -181,7 +231,8 @@ nav.tabs button.on{color:var(--fg);border-color:var(--line);background:var(--car
   <div class="vinfo">
     <p id="vtxt" class="msg"></p>
     <div class="row"><button id="vsave">Enregistrer</button><button id="vshare" class="second">Partager</button></div>
-    <div class="row"><button id="vreuse" class="second">Réutiliser</button><button id="vdel" class="second danger">Supprimer</button></div>
+    <div class="row"><button id="vencore">🔁 Encore 4 comme ça</button><button id="vreuse" class="second">Réutiliser</button></div>
+    <div class="row"><button id="vlou" class="second">💬 Montrer à Lou</button><button id="vdel" class="second danger">Supprimer</button></div>
   </div>
 </div>
 
@@ -199,6 +250,21 @@ nav.tabs button.on{color:var(--fg);border-color:var(--line);background:var(--car
     <div id="favs" style="display:flex;flex-direction:column;gap:10px"></div>
   </div>
   <div class="sh-bottom" id="sh-actions"><button id="surprise" class="second">🎲 Surprends-moi</button><button id="utiliser">Utiliser ce prompt</button></div>
+</div>
+
+<div id="comp" hidden role="dialog" aria-modal="true" aria-labelledby="comp-t">
+  <div class="sh-top"><h2 id="comp-t">Comparer des modèles</h2><button id="comp-close" aria-label="Fermer">✕</button></div>
+  <div class="sh-body">
+    <p class="msg">Ton prompt actuel, le même seed, une image par modèle (chacun avec ses réglages). Choisis jusqu'à 4 modèles.</p>
+    <input id="comp-q" type="search" placeholder="Chercher un modèle" aria-label="Chercher un modèle" autocomplete="off">
+    <div id="comp-list" class="mlist"></div>
+  </div>
+  <div class="sh-bottom"><button id="comp-go">Comparer</button></div>
+</div>
+
+<div id="pick" hidden role="dialog" aria-modal="true" aria-labelledby="pick-t">
+  <div class="sh-top"><h2 id="pick-t">Quelle image montrer à Lou ?</h2><button id="pick-close" aria-label="Fermer">✕</button></div>
+  <div class="sh-body"><div id="pick-grid" class="grid"></div></div>
 </div>
 
 <script src="core.js"></script>
@@ -281,6 +347,7 @@ function tile(rec, label) {
   img.src = src(rec); img.alt = ""; img.loading = "lazy"; img.decoding = "async";
   img.onerror = () => { img.remove(); const p = document.createElement("div"); p.className = "ph"; p.textContent = "Image expirée chez RunComfy"; b.appendChild(p); };
   b.appendChild(img);
+  if (rec.cap) { const c = document.createElement("span"); c.className = "cap"; c.textContent = rec.cap; b.appendChild(c); }
   b.addEventListener("click", () => openViewer(rec.id));
   return b;
 }
@@ -399,7 +466,7 @@ async function connect() {
     if (deps.some(d => d.id === last)) $("dep").value = last;
     $("s-key").hidden = true; $("s-form").hidden = false; $("gobar").hidden = false;
     pickDep();
-    resumePending();
+    resumePending(); resumeLou();
   } catch (e) {
     $("s-key").hidden = false;
     m.className = "msg bad";
@@ -573,6 +640,7 @@ function card(job) {
   t.className = "tile";
   const ph = document.createElement("div"); ph.className = "ph"; ph.textContent = "En attente";
   t.appendChild(ph);
+  if (job.meta.cap) { const c = document.createElement("span"); c.className = "cap"; c.textContent = job.meta.cap; t.appendChild(c); }
   $("serie").prepend(t);
   job.el = t; job.ph = ph;
 }
@@ -590,6 +658,7 @@ async function generate() {
   let base = parseInt($("seed").value, 10);
   if (!Number.isFinite(base)) { base = rid64(); $("seed").value = base; }
   store.set("studio:pos", tpl); store.set("studio:neg", neg); store.set("studio:nb", count);
+  if (model) recent(model);
   const batch = [];
   for (let i = 0; i < count; i++) {
     const v = C.sampleOne(tpl);
@@ -744,11 +813,93 @@ function resumePending() {
   start(batch);
 }
 
+/* ---------- Encore comme ça : la même image (mêmes choix, même modèle), 4 nouveaux seeds ---------- */
+function encore() {
+  const r = gal[vi];
+  if (!r) return;
+  const d = deps.find(x => x.id === r.dep);
+  if (!d) { alert("Ce workflow RunComfy n'existe plus."); return; }
+  prepAlerte();
+  const s = r.settings || {}, batch = [];
+  for (let i = 0; i < 4; i++) {
+    const meta = { dep: d.id, model: r.model, tpl: r.tpl, text: r.text, picks: r.picks, neg: r.neg, settings: { ...s, seed: rid64() } };
+    const job = { meta, t: Date.now(), label: "En attente", inject: !!(an && dep && d.id === dep.id && !an.clip.length && skipAvailable() && s.skip > 1) };
+    card(job); batch.push(job);
+  }
+  closeViewer(); tab("creer");
+  $("serie").scrollIntoView({ behavior: "smooth", block: "start" });
+  start(batch);
+}
+
+/* ---------- Comparer : même prompt, même seed, un modèle par image ---------- */
+function recent(m) {
+  const L = store.json("studio:recents", []).filter(x => x !== m);
+  L.unshift(m); store.setJson("studio:recents", L.slice(0, 8));
+}
+let compSel = [];
+function openComp() {
+  if (!an || !an.loaders.length) { alert("Ce workflow ne permet pas de choisir le modèle."); return; }
+  const all = modelList();
+  compSel = [$("model").value].concat(store.json("studio:recents", [])).filter((m, i, a) => all.includes(m) && a.indexOf(m) === i).slice(0, 4);
+  $("comp-q").value = ""; renderComp();
+  $("comp").hidden = false; document.body.style.overflow = "hidden";
+  history.pushState({ comp: 1 }, "");
+}
+function closeComp(fromPop) {
+  if ($("comp").hidden) return;
+  $("comp").hidden = true; document.body.style.overflow = "";
+  if (!fromPop && history.state && history.state.comp) history.back();
+}
+function renderComp() {
+  const q = $("comp-q").value.trim().toLowerCase(), all = modelList(), box = $("comp-list");
+  box.innerHTML = "";
+  const recents = store.json("studio:recents", []).filter(m => all.includes(m));
+  const groups = q ? [["Résultats", all.filter(m => m.toLowerCase().includes(q))]]
+    : [["Choisis", compSel], ["Récents", recents.filter(m => !compSel.includes(m))], ["Tous", all.filter(m => !compSel.includes(m) && !recents.includes(m))]];
+  for (const [title, list] of groups) {
+    if (!list.length) continue;
+    const h = document.createElement("h4"); h.textContent = title; box.appendChild(h);
+    for (const m of list.slice(0, 300)) {
+      const l = document.createElement("label"); l.className = "check";
+      const c = document.createElement("input"); c.type = "checkbox"; c.checked = compSel.includes(m);
+      c.addEventListener("change", () => {
+        if (c.checked) { if (compSel.length >= 4) { c.checked = false; return alert("4 modèles au maximum."); } compSel.push(m); }
+        else compSel = compSel.filter(x => x !== m);
+        updateComp();
+      });
+      l.append(c, document.createTextNode(C.niceName(m)));
+      box.appendChild(l);
+    }
+  }
+  updateComp();
+}
+function updateComp() {
+  $("comp-go").textContent = compSel.length > 1 ? "Comparer " + compSel.length + " modèles" : "Choisis au moins 2 modèles";
+  $("comp-go").disabled = compSel.length < 2 || !$("pos").value.trim();
+}
+function compare() {
+  if (compSel.length < 2) return;
+  prepAlerte();
+  const tpl = $("pos").value, neg = $("neg").value, v = C.sampleOne(tpl), seed = rid64(), cur = currentSettings(), batch = [];
+  for (const m of compSel) {
+    const own = store.json("studio:reglages:" + m, null) || C.presetFor(m) || {};
+    const s = { ...cur, ...own, hires: cur.hires, seed };
+    if (!skipAvailable()) s.skip = null;
+    const meta = { dep: dep.id, model: m, tpl, text: v.text, picks: v.picks, neg, cap: C.niceName(m), settings: s };
+    const job = { meta, t: Date.now(), label: "En attente", inject: !an.clip.length && skipAvailable() && s.skip > 1 };
+    card(job); batch.push(job);
+  }
+  closeComp(); tab("creer");
+  $("serie").scrollIntoView({ behavior: "smooth", block: "start" });
+  start(batch);
+}
+
 /* ---------- Alerte : bip, vibration, et notification si l'app est en arrière-plan ---------- */
 const SONS = {
   premiere: { notes: [880, 1320], vib: [200, 100, 200] },
   fin: { notes: [660, 880, 1100], vib: [100, 80, 100, 80, 300] },
   echec: { notes: [440, 300], vib: [500] },
+  lou: { notes: [1100, 1320], vib: [120] },
 };
 let audio = null;
 function prepAlerte() {
@@ -794,14 +945,48 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 let gsel = store.json("studio:gen", null) || JSON.parse(JSON.stringify(C.GEN_DEFAULT));
 const famNow = () => C.family($("model").value);
 const famLabel = f => (C.FAMILIES.find(x => x[0] === f) || [, f])[1];
+const mesTags = () => store.json("studio:mestags", {});
+function rangeBlock(b, d) {
+  const L = gsel[b.id] || [], ids = b.options.map(o => o[0]);
+  let i = ids.indexOf(L[L.length - 1]); if (i < 0) i = Math.floor(ids.length / 2);
+  gsel[b.id] = [ids[i]];
+  const w = document.createElement("div"); w.className = "range";
+  const r = document.createElement("input"); r.type = "range"; r.min = 0; r.max = ids.length - 1; r.step = 1; r.value = i;
+  r.setAttribute("aria-label", b.label);
+  const val = document.createElement("span"); val.className = "msg";
+  const show = () => { const o = b.options[r.value]; val.innerHTML = ""; const t = document.createElement("span"); t.className = "val"; t.textContent = o[1]; val.append(t, " · " + o[2]); };
+  r.addEventListener("input", () => { gsel[b.id] = [ids[r.value]]; show(); preview(); });
+  show(); w.append(r, val); d.appendChild(w);
+}
+function addChipRow(b, d) {
+  const row = document.createElement("div"); row.className = "addrow";
+  const inp = document.createElement("input"); inp.placeholder = "Tes tags, ex. (perky breasts:1.2)"; inp.setAttribute("aria-label", "Tes tags pour " + b.label);
+  const ok = document.createElement("button"); ok.type = "button"; ok.className = "small"; ok.textContent = "Ajouter";
+  const add = () => {
+    const tags = inp.value.trim().replace(/^,+|,+$/g, "");
+    if (!tags) return;
+    const all = mesTags(), id = "m" + Date.now().toString(36);
+    const label = tags.replace(/[()]/g, "").replace(/:\d+(\.\d+)?/g, "").slice(0, 32);
+    (all[b.id] = all[b.id] || []).push([id, label, tags]);
+    store.setJson("studio:mestags", all);
+    (gsel[b.id] = gsel[b.id] || []).push(id);
+    renderBlocks();
+  };
+  ok.addEventListener("click", add);
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") add(); });
+  row.append(inp, ok); d.appendChild(row); inp.focus();
+}
 function renderBlocks() {
-  const box = $("blocks"); box.innerHTML = "";
+  const box = $("blocks"), y = $("sh-gen").scrollTop; box.innerHTML = "";
+  const mine = mesTags();
   for (const b of C.GEN) {
     const d = document.createElement("div"); d.className = "blk";
     const h = document.createElement("h3"); h.textContent = b.label + (b.stack ? " (s'additionnent)" : ""); d.appendChild(h);
+    if (b.range) { rangeBlock(b, d); box.appendChild(d); continue; }
     const c = document.createElement("div"); c.className = "chips";
-    for (const [id, label] of b.options) {
-      const btn = document.createElement("button"); btn.type = "button"; btn.className = "chip"; btn.textContent = label;
+    for (const [id, label] of C.optionsOf(b, mine)) {
+      const isMine = id[0] === "m" && (mine[b.id] || []).some(o => o[0] === id);
+      const btn = document.createElement("button"); btn.type = "button"; btn.className = "chip" + (isMine ? " mine" : ""); btn.textContent = label;
       btn.setAttribute("aria-pressed", (gsel[b.id] || []).includes(id) ? "true" : "false");
       btn.addEventListener("click", () => {
         const L = gsel[b.id] = gsel[b.id] || [], i = L.indexOf(id);
@@ -810,14 +995,28 @@ function renderBlocks() {
         preview();
       });
       c.appendChild(btn);
+      if (isMine) {
+        const x = document.createElement("button"); x.type = "button"; x.className = "chip-x"; x.textContent = "✕";
+        x.setAttribute("aria-label", "Retirer « " + label + " »");
+        x.addEventListener("click", () => {
+          if (!confirm("Retirer « " + label + " » ?")) return;
+          const all = mesTags(); all[b.id] = (all[b.id] || []).filter(o => o[0] !== id); store.setJson("studio:mestags", all);
+          gsel[b.id] = (gsel[b.id] || []).filter(v => v !== id); renderBlocks();
+        });
+        c.appendChild(x);
+      }
     }
+    const plus = document.createElement("button"); plus.type = "button"; plus.className = "chip add"; plus.textContent = "+ Mes tags";
+    plus.addEventListener("click", () => { plus.disabled = true; addChipRow(b, d); });
+    c.appendChild(plus);
     d.appendChild(c); box.appendChild(d);
   }
+  $("sh-gen").scrollTop = y;
   preview();
 }
 function preview() {
   store.setJson("studio:gen", gsel);
-  const p = C.composePrompt(gsel, famNow()), n = C.countChoices(p.pos);
+  const p = C.composePrompt(gsel, famNow(), mesTags()), n = C.countChoices(p.pos);
   $("apercu").value = p.pos;
   $("apercu-msg").textContent = "Écrit pour " + C.niceName($("model").value) + " (" + famLabel(famNow()) + ")" +
     (n ? " · " + n + " choix qui changent d'une image à l'autre." : ".");
@@ -871,9 +1070,164 @@ function keepCurrent() {
   store.setJson("studio:favoris", list); renderFavs();
 }
 
+/* ---------- Lou : le chat ---------- */
+const LOU_WF = "c41a51e8-3e65-4ee0-a60d-643b3a507864";   // la machine qui a les modèles de texte
+const QUICK = ["Plus grosses", "Peau plus luisante", "Autre décor", "Autre pose", "Plus de variété", "T'en penses quoi ?"];
+let chat = store.json("studio:chat", []), louAtt = null, louBusy = null, louTick = null;
+const louDep = () => deps.find(d => d.workflow_id === LOU_WF && d.is_enabled !== false) || null;
+function saveChat() { chat = chat.slice(-60); store.setJson("studio:chat", chat); }
+function bubble(m) {
+  const b = document.createElement("div"); b.className = "bub " + (m.who === "moi" ? "moi" : "lou") + (m.err ? " bad" : "");
+  if (m.who !== "moi") { const w = document.createElement("span"); w.className = "who"; w.textContent = "Lou"; b.appendChild(w); }
+  if (m.img) { const i = document.createElement("img"), r = m.gid && gal.find(x => x.id === m.gid); i.src = r ? src(r) : m.img; i.alt = "Image montrée à Lou"; i.onerror = () => i.remove(); b.appendChild(i); }
+  const t = document.createElement("span"); t.textContent = m.text; b.appendChild(t);
+  if (m.pos) {
+    const c = document.createElement("code"); c.textContent = m.pos; c.title = "Toucher pour tout voir";
+    c.addEventListener("click", () => c.classList.toggle("open"));
+    const row = document.createElement("div"); row.className = "row";
+    const take = document.createElement("button"); take.className = "second small"; take.textContent = "Prendre";
+    take.addEventListener("click", () => { takeLou(m.pos); take.textContent = "Pris ✓"; });
+    const go = document.createElement("button"); go.className = "small"; go.textContent = "Prendre et générer " + count;
+    go.addEventListener("click", () => { takeLou(m.pos); tab("creer"); window.scrollTo(0, 0); generate(); });
+    row.append(take, go); b.append(c, row);
+  }
+  if (m.err && m.retry) {
+    const r = document.createElement("button"); r.className = "second small"; r.textContent = "Réessayer";
+    r.addEventListener("click", () => { chat = chat.filter(x => x !== m); saveChat(); sendLou(m.retry.text, m.retry.img, true); });
+    b.appendChild(r);
+  }
+  return b;
+}
+function renderLou(scroll) {
+  const box = $("lou-msgs"); box.innerHTML = "";
+  if (!chat.length) box.appendChild(bubble({ who: "lou", text: "Salut Michel! Dis-moi ce que tu veux changer dans ton prompt, ou montre-moi une image avec 🖼️ et je te dis ce que j'en pense. Quand je propose un prompt, « Prendre et générer » le lance direct." }));
+  for (const m of chat) box.appendChild(bubble(m));
+  if (louBusy) {
+    const b = bubble({ who: "lou", text: "" }); b.id = "lou-wait"; box.appendChild(b); waitText();
+  }
+  $("lou-att").hidden = !louAtt;
+  if (louAtt) $("lou-att-img").src = louAtt.src;
+  $("lou-send").disabled = !!louBusy;
+  for (const q of $("lou-quick").children) q.disabled = !!louBusy;
+  if (scroll) requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight));
+}
+function waitText() {
+  const b = $("lou-wait"); if (!b || !louBusy) return;
+  const secs = Date.now() - louBusy.t;
+  b.lastChild.textContent = (louBusy.label || "Je réfléchis") + "… " + dur(secs) + (secs > 40000 && louBusy.label !== "J'écris" ? "\n(la machine se réveille : jusqu'à 8 min la première fois)" : "");
+}
+function takeLou(pos) {
+  $("pos").value = pos; store.set("studio:pos", pos); updateVar();
+}
+function attachLou(rec) {
+  if (!rec || !rec.url) return;
+  louAtt = { url: rec.url, src: src(rec), date: rec.date, gid: rec.id };
+  renderLou();
+}
+async function sendLou(text, img, again) {
+  text = (text || "").trim();
+  if (!text || louBusy) return;
+  const d = louDep();
+  if (!d) { chat.push({ who: "lou", err: true, text: "Je n'ai pas trouvé ta machine batchcomfy chez RunComfy (c'est elle qui a mon cerveau)." }); saveChat(); return renderLou(true); }
+  img = img || (louAtt && louAtt.url) || null;
+  if (louAtt && Date.now() - (louAtt.date || 0) > 6.5 * 864e5) {
+    chat.push({ who: "lou", err: true, text: "Cette image a plus de 7 jours : RunComfy l'a effacée de son côté, je ne peux plus la voir." });
+    louAtt = null; saveChat(); return renderLou(true);
+  }
+  prepAlerte();
+  const history = chat.filter(m => !m.err);
+  chat.push({ who: "moi", text, img, gid: louAtt && louAtt.url === img ? louAtt.gid : null, date: Date.now() });
+  const sent = { text, img };
+  louAtt = null; $("lou-txt").value = ""; fitLou(); saveChat();
+  const body = { workflow_api_json: C.louWorkflow({ prompt: C.louPrompt($("pos").value, history, text, !!img), image: img, seed: rid64() }) };
+  louBusy = { t: Date.now(), label: "Envoi", sent };
+  renderLou(true);
+  clearInterval(louTick); louTick = setInterval(waitText, 1000);
+  keepAwake();
+  try {
+    let rid = null;
+    for (let tries = 0; !rid; tries++) {
+      try { rid = (await api("/deployments/" + d.id + "/inference", { method: "POST", body: JSON.stringify(body) })).request_id; }
+      catch (e) { if ((e.status === 429 || e.status >= 500 || e.status === 0) && tries < 20) { louBusy.label = "La file est pleine, j'attends"; await sleep(6000); continue; } throw e; }
+    }
+    store.setJson("studio:lou-attente", { rid, dep: d.id, t: louBusy.t, sent });
+    await louWait(d.id, rid);
+  } catch (e) { louFail(e, sent); }
+}
+async function louWait(depId, rid) {
+  try {
+    let errs = 0;
+    for (;;) {
+      let st;
+      try { st = await api("/deployments/" + depId + "/requests/" + rid + "/status"); errs = 0; }
+      catch (e) { if (++errs > 15 || e.status === 404) throw e; await sleep(4000); continue; }
+      const s = st.status;
+      if (s === "in_queue" || s === "queued" || s === "pending") louBusy.label = "J'attends mon tour" + (st.queue_position ? " (" + st.queue_position + ")" : "");
+      else if (s === "in_progress" || s === "running") louBusy.label = "Je réfléchis";
+      else break;
+      waitText();
+      await sleep(3000);
+    }
+    let res = null;
+    for (let tries = 0; !res; tries++) {
+      try { res = await api("/deployments/" + depId + "/requests/" + rid + "/result"); }
+      catch (e) { if (tries > 5) throw e; await sleep(3000); }
+    }
+    const raw = C.textOf(res.outputs);
+    if (res.status !== "succeeded" || raw == null) throw new ApiError((res.error && (res.error.message || res.error.error_message || JSON.stringify(res.error))) || "Pas de réponse (" + res.status + ")", 0);
+    const r = C.parseLou(raw);
+    chat.push({ who: "lou", text: r.text, pos: r.pos, date: Date.now() });
+    louDone();
+    alerte("Studio : Lou t'a répondu", "Touche pour lire.", SONS.lou);
+  } catch (e) { louFail(e, louBusy && louBusy.sent); }
+}
+function louFail(e, sent) {
+  const funds = FUNDS.test(e.message || "");
+  chat.push({ who: "lou", err: true, retry: funds ? null : sent, text: funds ? "Plus de crédit chez RunComfy : recharge ton compte, puis réessaie." : "Oups, je n'ai pas pu répondre : " + (e.message || e) });
+  louDone();
+}
+function louDone() {
+  louBusy = null; clearInterval(louTick); store.setJson("studio:lou-attente", null); saveChat();
+  if (!running) releaseAwake();
+  renderLou(true);
+}
+function resumeLou() {
+  const p = store.json("studio:lou-attente", null);
+  if (!p || louBusy || Date.now() - p.t > 30 * 60e3 || !deps.some(d => d.id === p.dep)) return;
+  louBusy = { t: p.t, label: "Je reprends", sent: p.sent };
+  clearInterval(louTick); louTick = setInterval(waitText, 1000);
+  renderLou(); louWait(p.dep, p.rid);
+}
+function fitLou() { const t = $("lou-txt"); t.style.height = "48px"; t.style.height = Math.min(140, t.scrollHeight + 2) + "px"; }
+function openPick() {
+  const g = $("pick-grid"); g.innerHTML = "";
+  const fresh = gal.filter(r => r.url && Date.now() - r.date < 6.5 * 864e5).slice(0, 60);
+  if (!fresh.length) g.innerHTML = '<p class="empty">Aucune image de moins de 7 jours.</p>';
+  for (const r of fresh) {
+    const c = tile(r, C.niceName(r.model)).cloneNode(true);   // copie : sans l'ouverture de la visionneuse
+    c.addEventListener("click", () => { attachLou(r); closePick(); $("lou-txt").focus(); });
+    g.appendChild(c);
+  }
+  $("pick").hidden = false; document.body.style.overflow = "hidden"; history.pushState({ pick: 1 }, "");
+}
+function closePick(fromPop) {
+  if ($("pick").hidden) return;
+  $("pick").hidden = true; document.body.style.overflow = "";
+  if (!fromPop && history.state && history.state.pick) history.back();
+}
+for (const q of QUICK) {
+  const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = q;
+  b.addEventListener("click", () => {
+    if (q === "T'en penses quoi ?" && !louAtt && gal[0]) attachLou(gal[0]);
+    sendLou(q);
+  });
+  $("lou-quick").appendChild(b);
+}
+
 /* ---------- Onglets, installation ---------- */
 function tab(name) {
-  $("v-creer").hidden = name !== "creer"; $("v-galerie").hidden = name !== "galerie";
+  $("v-creer").hidden = name !== "creer"; $("v-galerie").hidden = name !== "galerie"; $("v-lou").hidden = name !== "lou";
+  if (name === "lou") renderLou(true);
   for (const b of document.querySelectorAll("nav.tabs button")) b.classList.toggle("on", b.dataset.tab === name);
   store.set("studio:tab", name);
 }
@@ -909,13 +1263,25 @@ $("vsave").addEventListener("click", saveCurrent);
 $("vshare").addEventListener("click", shareCurrent);
 $("vdel").addEventListener("click", deleteCurrent);
 $("vreuse").addEventListener("click", reuseCurrent);
-window.addEventListener("popstate", () => { closeViewer(true); closeSheet(true); });
+$("vencore").addEventListener("click", encore);
+$("vlou").addEventListener("click", () => { const r = gal[vi]; closeViewer(); attachLou(r); tab("lou"); $("lou-txt").focus(); });
+$("lou-send").addEventListener("click", () => sendLou($("lou-txt").value));
+$("lou-txt").addEventListener("input", fitLou);
+$("lou-pick").addEventListener("click", openPick);
+$("pick-close").addEventListener("click", () => closePick());
+$("lou-att-x").addEventListener("click", () => { louAtt = null; renderLou(); });
+$("lou-new").addEventListener("click", () => { if (chat.length && confirm("Effacer la conversation avec Lou ?")) { chat = []; saveChat(); renderLou(); } });
+$("ouvrir-comp").addEventListener("click", openComp);
+$("comp-close").addEventListener("click", () => closeComp());
+$("comp-q").addEventListener("input", renderComp);
+$("comp-go").addEventListener("click", compare);
+window.addEventListener("popstate", () => { closeViewer(true); closeSheet(true); closeComp(true); closePick(true); });
 $("ouvrir-gen").addEventListener("click", () => openSheet("gen"));
 $("ouvrir-fav").addEventListener("click", () => openSheet("fav"));
 $("sh-close").addEventListener("click", () => closeSheet());
 for (const b of document.querySelectorAll(".sh-tabs button")) b.addEventListener("click", () => sheetTab(b.dataset.st));
 $("surprise").addEventListener("click", () => { gsel = C.surprise(); renderBlocks(); $("sh-gen").scrollTop = $("sh-gen").scrollHeight; });
-$("utiliser").addEventListener("click", () => { const p = C.composePrompt(gsel, famNow()); usePrompt(p.pos, p.neg); });
+$("utiliser").addEventListener("click", () => { const p = C.composePrompt(gsel, famNow(), mesTags()); usePrompt(p.pos, p.neg); });
 $("garder").addEventListener("click", keepCurrent);
 document.addEventListener("keydown", e => {
   if ($("viewer").hidden) return;
@@ -929,7 +1295,7 @@ $("vzone").addEventListener("touchend", e => {
   if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1);
 });
 
-tab(store.get("studio:tab") === "galerie" ? "galerie" : "creer");
+tab(["galerie", "lou"].includes(store.get("studio:tab")) ? store.get("studio:tab") : "creer");
 updateGo();
 loadGallery();
 /* Listes de modèles embarquées (RunComfy ne laisse pas une page web lire la sienne). */

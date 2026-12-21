@@ -1,6 +1,6 @@
 /* Garde l'app ouvrable sans réseau (toujours la version en ligne d'abord, pour les mises à jour)
    et garde une copie des images générées : RunComfy les efface après 7 jours. */
-const CACHE = "studio-v3", IMAGES = "studio-images";
+const CACHE = "studio-v4", IMAGES = "studio-images";
 const SHELL = ["./", "./index.html", "./core.js", "./modeles.json", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
