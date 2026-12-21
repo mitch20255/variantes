@@ -304,15 +304,34 @@
       ["huilee", "Huilée", "(oiled skin:1.3), shiny skin"], ["naturelle", "Naturelle", "soft skin, natural skin texture"]] },
     { id: "bronzage", label: "Bronzage", options: [
       ["leger", "Léger, sans lignes", "(light tan:0.8), (even skin tone:1.2), sun-kissed skin"], ["pale", "Peau claire", "pale skin, even skin tone"]] },
+    { id: "mouille", label: "Mouillée, luisante", stack: true, extra: true, options: [
+      ["sueur", "Sueur qui luit", "(sweaty skin:1.2), glistening sweat"], ["gouttes", "Gouttes d'eau", "water droplets on skin, droplets on breasts"],
+      ["gouttev", "Goutte dans le décolleté", "sweat drop rolling down cleavage"], ["huile", "Huile qui coule", "(oil dripping:1.2), oil trails on breasts"],
+      ["reflets", "Gros reflets sur les seins", "(strong specular highlights on breasts:1.3), wet look"], ["cheveux", "Cheveux mouillés collés", "wet hair, hair strands stuck to skin"],
+      ["vapeur", "Vapeur chaude", "steam, humid air, misty glow"], ["miel", "Lueur miel", "(honey glow skin:1.2), warm glistening highlights"],
+      ["rosee", "Poitrine rosée", "flushed skin, pink blush on chest"], ["frissons", "Chair de poule", "goosebumps, perky nipples"]] },
     { id: "pose", label: "Pose", options: [
       ["dos", "Sur le dos, bras derrière la tête", "lying on back, on bed, arms behind head, armpits, spread legs, straight body, hair spread on pillow"],
       ["plongee", "Sur le dos, caméra au-dessus de la tête", "lying on back, arms behind head, (upside-down:1.2), (camera above head:1.2), looking up at viewer, foreshortening, body extending away from viewer"],
       ["genoux", "À genoux, cambrée", "kneeling on bed, arms behind head, arched back"],
       ["assise", "Assise, penchée en arrière", "sitting on bed, leaning back on hands, legs apart"],
       ["debout", "Debout", "standing, arms behind head, contrapposto"]] },
+    { id: "attitude", label: "Attitude sexy", stack: true, extra: true, options: [
+      ["cambree", "Cambrée à fond", "(arched back:1.3), chest pushed forward"], ["hanches", "Hanches relevées", "hips raised, hip tilt"],
+      ["serre", "Bras qui serrent les seins", "(arms squeezing breasts together:1.2), deep cleavage"], ["mainch", "Main dans les cheveux", "hand in own hair"],
+      ["cuisses", "Mains sur ses cuisses", "hands on own thighs"], ["leche", "Se lèche les lèvres", "licking lips, glossy lips"],
+      ["paupieres", "Regard brûlant", "heavy-lidded eyes, sultry gaze"], ["souffle", "Souffle court", "parted lips, heavy breathing, flushed cheeks"],
+      ["etire", "S'étire", "stretching, body stretched out"], ["orteils", "Orteils recourbés", "curled toes"]] },
     { id: "cadrage", label: "Cadrage", options: [
       ["centre", "Tête au pubis, centré", "centered, symmetry, from above, cowboy shot, breasts fully in frame, 85mm lens, shot from a distance"],
       ["haut", "Haut du corps", "upper body, breasts in frame, 85mm lens"], ["entier", "Corps entier", "full body, shot from a distance, 50mm lens"]] },
+    { id: "accessoires", label: "Accessoires (elle reste nue)", stack: true, extra: true, options: [
+      ["collier", "Gros collier noir", "thick black choker"], ["chainet", "Chaîne de taille dorée", "gold waist chain, belly chain"],
+      ["chainec", "Chaînes sur le corps", "body chain, gold chains across breasts"], ["nombril", "Piercing au nombril", "navel piercing"],
+      ["bas", "Bas noirs à dentelle", "black thighhighs, lace trim, skindentation"], ["jarret", "Jarretelles", "garter belt, garter straps"],
+      ["talons", "Talons hauts", "high heels"], ["peignoir", "Peignoir de soie qui glisse", "silk robe slipping off shoulders, open robe"],
+      ["chemise", "Chemise blanche mouillée ouverte", "open wet white shirt, see-through fabric"], ["rouge", "Rouge à lèvres rouge", "red lipstick, glossy lips"],
+      ["ongles", "Ongles rouges", "red nails"], ["lunettes", "Lunettes", "glasses"]] },
     { id: "lumiere", label: "Lumière", stack: true, options: [
       ["golden", "Soleil doré", "golden hour, warm sunlight through window"], ["stores", "Ombres de stores", "(window blinds shadows:1.2)"],
       ["rim", "Contre-jour, ombres dures", "(side lighting:1.2), rim lighting, hard shadows, low-key"], ["neon", "Néons rose et bleu", "neon lights, pink and blue rim light"],
@@ -360,7 +379,7 @@
     for (const b of GEN) {
       const ids = b.options.map(o => o[0]);
       if (b.range) continue;
-      sel[b.id] = b.stack ? pick(ids, 2 + Math.floor(rnd() * 2)) : pick(ids, 1 + Math.floor(rnd() * 2));
+      sel[b.id] = b.extra ? pick(ids, Math.floor(rnd() * 3)) : b.stack ? pick(ids, 2 + Math.floor(rnd() * 2)) : pick(ids, 1 + Math.floor(rnd() * 2));
     }
     sel.taille = pick(["gig", "gig2", "gigplus"], 1);
     sel.bronzage = ["leger"];
