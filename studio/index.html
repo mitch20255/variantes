@@ -79,6 +79,24 @@ nav.tabs button.on{color:var(--fg);border-color:var(--line);background:var(--car
 .vinfo{padding:10px 14px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;background:#0b0c11}
 .vinfo .msg{max-height:5.8em;overflow:auto;font-size:.82rem;white-space:pre-line}
 .empty{text-align:center;color:var(--muted);padding:40px 12px}
+#sheet{position:fixed;inset:0;z-index:15;background:var(--bg);display:flex;flex-direction:column}
+.sh-top{display:flex;align-items:center;justify-content:space-between;padding:max(10px,env(safe-area-inset-top)) 12px 4px 16px}
+.sh-top h2{font-size:1.15rem;margin:0}
+.sh-top button{background:transparent;color:var(--fg);font-size:1.4rem;min-width:48px}
+.sh-tabs{display:flex;gap:8px;padding:0 16px 8px}
+.sh-tabs button{flex:1;min-height:42px;background:transparent;color:var(--muted);border:1px solid transparent}
+.sh-tabs button.on{color:var(--fg);border-color:var(--line);background:var(--card)}
+.sh-body{flex:1;min-height:0;overflow:auto;padding:4px 16px 16px;display:flex;flex-direction:column;gap:16px}
+#blocks{display:flex;flex-direction:column;gap:18px}
+.blk h3{font-size:.85rem;color:var(--muted);font-weight:600;margin:0 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:42px;padding:8px 14px;border-radius:999px;background:transparent;color:var(--fg);border:1px solid var(--line);font-weight:500;font-size:.92rem}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:650}
+.sh-bottom{display:flex;gap:10px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--card)}
+.sh-bottom>*{flex:1}
+.fav{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.fav b{font-size:.98rem;overflow-wrap:anywhere}
+.fav p{margin:0;font-size:.84rem;color:var(--muted);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 </style>
 </head>
 <body>
@@ -104,6 +122,7 @@ nav.tabs button.on{color:var(--fg);border-color:var(--line);background:var(--car
     <label for="pos">Prompt positif
       <textarea id="pos" spellcheck="false" placeholder="Tes tags… Les choix entre accolades {a|b|c} changent à chaque image."></textarea>
     </label>
+    <div class="row"><button id="ouvrir-gen" class="second small">✨ Créer un prompt</button><button id="ouvrir-fav" class="second small">★ Mes prompts</button></div>
     <p id="varmsg" class="msg" hidden></p>
     <label for="neg">Prompt négatif
       <textarea id="neg" class="short" spellcheck="false"></textarea>
@@ -163,6 +182,22 @@ nav.tabs button.on{color:var(--fg);border-color:var(--line);background:var(--car
     <div class="row"><button id="vsave">Enregistrer</button><button id="vshare" class="second">Partager</button></div>
     <div class="row"><button id="vreuse" class="second">Réutiliser</button><button id="vdel" class="second danger">Supprimer</button></div>
   </div>
+</div>
+
+<div id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheet-t">
+  <div class="sh-top"><h2 id="sheet-t">Prompts</h2><button id="sh-close" aria-label="Fermer">✕</button></div>
+  <div class="sh-tabs"><button data-st="gen" class="on">✨ Créer</button><button data-st="fav">★ Mes prompts</button></div>
+  <div id="sh-gen" class="sh-body">
+    <p class="msg">Touche tes choix. Deux choix ou plus sur une ligne : l'app alterne entre eux d'une image à l'autre. Les aréoles petites et pâles sont toujours là.</p>
+    <div id="blocks"></div>
+    <label for="apercu">Aperçu <textarea id="apercu" class="short" readonly spellcheck="false"></textarea></label>
+    <p id="apercu-msg" class="msg"></p>
+  </div>
+  <div id="sh-fav" class="sh-body" hidden>
+    <button id="garder" class="second">★ Garder le prompt actuel</button>
+    <div id="favs" style="display:flex;flex-direction:column;gap:10px"></div>
+  </div>
+  <div class="sh-bottom" id="sh-actions"><button id="surprise" class="second">🎲 Surprends-moi</button><button id="utiliser">Utiliser ce prompt</button></div>
 </div>
 
 <script src="core.js"></script>
@@ -707,6 +742,87 @@ async function keepAwake() { try { if ("wakeLock" in navigator && !wake) wake = 
 function releaseAwake() { try { if (wake) wake.release(); } catch (e) {} wake = null; }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && running) { wake = null; keepAwake(); } });
 
+/* ---------- Générateur de prompts et « Mes prompts » ---------- */
+let gsel = store.json("studio:gen", null) || JSON.parse(JSON.stringify(C.GEN_DEFAULT));
+const famNow = () => C.family($("model").value);
+const famLabel = f => (C.FAMILIES.find(x => x[0] === f) || [, f])[1];
+function renderBlocks() {
+  const box = $("blocks"); box.innerHTML = "";
+  for (const b of C.GEN) {
+    const d = document.createElement("div"); d.className = "blk";
+    const h = document.createElement("h3"); h.textContent = b.label + (b.stack ? " (s'additionnent)" : ""); d.appendChild(h);
+    const c = document.createElement("div"); c.className = "chips";
+    for (const [id, label] of b.options) {
+      const btn = document.createElement("button"); btn.type = "button"; btn.className = "chip"; btn.textContent = label;
+      btn.setAttribute("aria-pressed", (gsel[b.id] || []).includes(id) ? "true" : "false");
+      btn.addEventListener("click", () => {
+        const L = gsel[b.id] = gsel[b.id] || [], i = L.indexOf(id);
+        if (i >= 0) L.splice(i, 1); else L.push(id);
+        btn.setAttribute("aria-pressed", i < 0 ? "true" : "false");
+        preview();
+      });
+      c.appendChild(btn);
+    }
+    d.appendChild(c); box.appendChild(d);
+  }
+  preview();
+}
+function preview() {
+  store.setJson("studio:gen", gsel);
+  const p = C.composePrompt(gsel, famNow()), n = C.countChoices(p.pos);
+  $("apercu").value = p.pos;
+  $("apercu-msg").textContent = "Écrit pour " + C.niceName($("model").value) + " (" + famLabel(famNow()) + ")" +
+    (n ? " · " + n + " choix qui changent d'une image à l'autre." : ".");
+}
+function sheetTab(t) {
+  $("sh-gen").hidden = t !== "gen"; $("sh-fav").hidden = t !== "fav"; $("sh-actions").hidden = t !== "gen";
+  for (const b of document.querySelectorAll(".sh-tabs button")) b.classList.toggle("on", b.dataset.st === t);
+  if (t === "fav") renderFavs(); else renderBlocks();
+}
+function openSheet(t) {
+  $("sheet").hidden = false; document.body.style.overflow = "hidden";
+  sheetTab(t); history.pushState({ sheet: 1 }, "");
+}
+function closeSheet(fromPop) {
+  if ($("sheet").hidden) return;
+  $("sheet").hidden = true; document.body.style.overflow = "";
+  if (!fromPop && history.state && history.state.sheet) history.back();
+}
+function usePrompt(pos, neg) {
+  $("pos").value = pos; $("neg").value = neg;
+  store.set("studio:pos", pos); store.set("studio:neg", neg);
+  updateVar(); closeSheet(); window.scrollTo(0, 0);
+}
+const favs = () => store.json("studio:favoris", []);
+function renderFavs() {
+  const box = $("favs"); box.innerHTML = "";
+  const list = favs();
+  if (!list.length) { box.innerHTML = '<p class="empty">Aucun prompt gardé. Touche « Garder le prompt actuel » quand un prompt te plaît.</p>'; return; }
+  for (const f of list) {
+    const d = document.createElement("div"); d.className = "fav";
+    const b = document.createElement("b"); b.textContent = f.name;
+    const p = document.createElement("p"); p.textContent = f.pos;
+    const row = document.createElement("div"); row.className = "row";
+    const use = document.createElement("button"); use.textContent = "Utiliser"; use.className = "small";
+    use.addEventListener("click", () => usePrompt(f.pos, f.neg));
+    const del = document.createElement("button"); del.textContent = "Supprimer"; del.className = "second small danger";
+    del.addEventListener("click", () => {
+      if (!confirm("Supprimer « " + f.name + " » ?")) return;
+      store.setJson("studio:favoris", favs().filter(x => x.id !== f.id)); renderFavs();
+    });
+    row.append(use, del); d.append(b, p, row); box.appendChild(d);
+  }
+}
+function keepCurrent() {
+  const pos = $("pos").value.trim();
+  if (!pos) return;
+  const name = (prompt("Nom de ce prompt :", C.niceName($("model").value) + " · " + new Date().toLocaleDateString("fr-CA")) || "").trim();
+  if (!name) return;
+  const list = favs();
+  list.unshift({ id: Date.now(), name, pos, neg: $("neg").value, model: $("model").value });
+  store.setJson("studio:favoris", list); renderFavs();
+}
+
 /* ---------- Onglets, installation ---------- */
 function tab(name) {
   $("v-creer").hidden = name !== "creer"; $("v-galerie").hidden = name !== "galerie";
@@ -740,7 +856,14 @@ $("vsave").addEventListener("click", saveCurrent);
 $("vshare").addEventListener("click", shareCurrent);
 $("vdel").addEventListener("click", deleteCurrent);
 $("vreuse").addEventListener("click", reuseCurrent);
-window.addEventListener("popstate", () => closeViewer(true));
+window.addEventListener("popstate", () => { closeViewer(true); closeSheet(true); });
+$("ouvrir-gen").addEventListener("click", () => openSheet("gen"));
+$("ouvrir-fav").addEventListener("click", () => openSheet("fav"));
+$("sh-close").addEventListener("click", () => closeSheet());
+for (const b of document.querySelectorAll(".sh-tabs button")) b.addEventListener("click", () => sheetTab(b.dataset.st));
+$("surprise").addEventListener("click", () => { gsel = C.surprise(); renderBlocks(); $("sh-gen").scrollTop = $("sh-gen").scrollHeight; });
+$("utiliser").addEventListener("click", () => { const p = C.composePrompt(gsel, famNow()); usePrompt(p.pos, p.neg); });
+$("garder").addEventListener("click", keepCurrent);
 document.addEventListener("keydown", e => {
   if ($("viewer").hidden) return;
   if (e.key === "Escape") closeViewer(); else if (e.key === "ArrowLeft") step(-1); else if (e.key === "ArrowRight") step(1);

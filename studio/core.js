@@ -271,6 +271,99 @@
     "ddpm", "lcm", "ddim", "uni_pc", "uni_pc_bh2"];
   const SCHEDULERS = ["normal", "karras", "exponential", "sgm_uniform", "simple", "ddim_uniform", "beta", "linear_quadratic", "kl_optimal"];
 
-  g.StudioCore = { analyse, buildOverrides, buildWorkflow, TEMPLATE, family, FAMILIES, sampleOne, countChoices, readInfo,
+  /* ---------- Générateur de prompts (tes préférences, sans IA, sans réseau) ----------
+     Plusieurs choix dans une ligne : l'app alterne d'une image à l'autre ({a|b}).
+     Lignes « stack » : les choix s'additionnent. */
+  const GEN = [
+    { id: "femme", label: "Femme", options: [
+      ["asie", "Asiatique", "(east asian:1.2), korean"], ["latina", "Latina", "latina"], ["euro", "Européenne", "european"],
+      ["noire", "Noire", "black woman, dark skin"], ["slave", "Slave", "slavic woman, high cheekbones"]] },
+    { id: "regard", label: "Regard", options: [
+      ["chambre", "Yeux de chambre", "bedroom eyes, parted lips"], ["sourire", "Sourire coquin", "seductive smile"],
+      ["levre", "Mord sa lèvre", "biting lip"], ["miclos", "Yeux mi-clos", "half-closed eyes, blush"]] },
+    { id: "cheveux", label: "Cheveux", options: [
+      ["noirs", "Noirs longs", "long black hair"], ["miel", "Blond miel", "long honey blonde hair"], ["auburn", "Auburn ondulés", "wavy auburn hair"],
+      ["platine", "Platine", "platinum blonde hair"], ["brun", "Brun chocolat", "long chocolate brown hair"]] },
+    { id: "taille", label: "Taille des seins", options: [
+      ["huge", "Énormes", "(huge breasts:1.4)"], ["gig", "Gigantesques", "(gigantic breasts:1.4)"],
+      ["gigplus", "Gigantesques +", "(gigantic breasts:1.6), (colossal breasts:1.2)"]] },
+    { id: "forme", label: "Forme des seins", options: [
+      ["goutte", "Goutte (teardrop)", "(teardrop breasts:1.3)"], ["lourds", "Lourds et mous", "(soft heavy breasts:1.3)"],
+      ["pointus", "Pointus, projetés", "(pointy breasts:1.3), projected breasts"], ["larges", "Larges", "(wide breasts:1.3), full upper chest"],
+      ["fermes", "Fermes", "(firm breasts:1.3), taut skin"], ["longs", "Longs", "(long breasts:1.2), heavy lower breasts"]] },
+    { id: "haut", label: "Lignes des seins", stack: true, options: [
+      ["fusion", "Fusion avec l'épaule", "(breasts merging into shoulders:1.3), seamless shoulder-to-chest line"],
+      ["triangle", "Triangle du haut", "(triangular upper breasts:1.3)"], ["v", "V net au centre", "(sharp V cleavage:1.2)"],
+      ["vinv", "V inversé dessous", "(sharp inverted V under breasts:1.2)"], ["touchent", "Se touchent au centre", "(breasts touching:1.2)"]] },
+    { id: "corps", label: "Corps", options: [
+      ["slimthick", "Slim thick", "(slim thick:1.2), narrow waist, wide hips, thick thighs"], ["curvy", "Curvy fit", "curvy fit, round hips, thick thighs"],
+      ["sablier", "Sablier", "(hourglass figure:1.2), soft curves, wide hips"], ["doux", "Fit, peau douce", "soft fit body, smooth stomach, full hips"]] },
+    { id: "peau", label: "Peau", options: [
+      ["lustree", "Lustrée", "(glossy skin:1.3), specular highlights"], ["latex", "Effet latex", "(latex-like skin:1.2), (shiny skin:1.3), intense reflections on breasts"],
+      ["huilee", "Huilée", "(oiled skin:1.3), shiny skin"], ["naturelle", "Naturelle", "soft skin, natural skin texture"]] },
+    { id: "bronzage", label: "Bronzage", options: [
+      ["leger", "Léger, sans lignes", "(light tan:0.8), (even skin tone:1.2), sun-kissed skin"], ["pale", "Peau claire", "pale skin, even skin tone"]] },
+    { id: "pose", label: "Pose", options: [
+      ["dos", "Sur le dos, bras derrière la tête", "lying on back, on bed, arms behind head, armpits, spread legs, straight body, hair spread on pillow"],
+      ["plongee", "Sur le dos, caméra au-dessus de la tête", "lying on back, arms behind head, (upside-down:1.2), (camera above head:1.2), looking up at viewer, foreshortening, body extending away from viewer"],
+      ["genoux", "À genoux, cambrée", "kneeling on bed, arms behind head, arched back"],
+      ["assise", "Assise, penchée en arrière", "sitting on bed, leaning back on hands, legs apart"],
+      ["debout", "Debout", "standing, arms behind head, contrapposto"]] },
+    { id: "cadrage", label: "Cadrage", options: [
+      ["centre", "Tête au pubis, centré", "centered, symmetry, from above, cowboy shot, breasts fully in frame, 85mm lens, shot from a distance"],
+      ["haut", "Haut du corps", "upper body, breasts in frame, 85mm lens"], ["entier", "Corps entier", "full body, shot from a distance, 50mm lens"]] },
+    { id: "lumiere", label: "Lumière", stack: true, options: [
+      ["golden", "Soleil doré", "golden hour, warm sunlight through window"], ["stores", "Ombres de stores", "(window blinds shadows:1.2)"],
+      ["rim", "Contre-jour, ombres dures", "(side lighting:1.2), rim lighting, hard shadows, low-key"], ["neon", "Néons rose et bleu", "neon lights, pink and blue rim light"],
+      ["bougies", "Bougies", "candlelight, warm glow"], ["studio", "Studio, fond sombre", "studio lighting, softbox, dark background"]] },
+    { id: "decor", label: "Décor", options: [
+      ["soie", "Soie blanche", "white silk sheets"], ["satin", "Satin noir", "black satin sheets"], ["penthouse", "Penthouse la nuit", "luxury penthouse bedroom at night, city lights bokeh"],
+      ["petales", "Pétales de rose", "rose petals on white sheets"], ["marbre", "Salle de bain en marbre", "luxury marble bathroom"]] }
+  ];
+  const GEN_DEFAULT = { femme: ["asie"], regard: ["chambre"], cheveux: ["noirs"], taille: ["gig"], forme: ["goutte"],
+    haut: ["fusion", "v", "touchent"], corps: ["slimthick", "curvy"], peau: ["lustree"], bronzage: ["leger"], pose: ["dos"],
+    cadrage: ["centre"], lumiere: ["golden", "rim"], decor: ["soie"] };
+  const QUALITY = {
+    pony: ["score_9, score_8_up, score_7_up, source_real, photo, realistic", "score_6, score_5, score_4"],
+    illus: ["masterpiece, best quality, amazing quality, very aesthetic, absurdres, (realistic:1.3), photorealistic", "worst quality, low quality, bad quality, lowres, jpeg artifacts, (anime, cartoon, manga, illustration:1.3)"],
+    sdxl: ["RAW photo, photorealistic, high detail, sharp focus", "worst quality, low quality, lowres, anime, cartoon, 3d render"],
+    sd15: ["RAW photo, photorealistic, high detail, sharp focus", "worst quality, low quality, lowres, anime, cartoon, 3d render"]
+  };
+  const AREOLES = "(small areolae:1.7), (pale areolae:1.3), (small nipples:1.4)";
+  const NEG = "(child, teen, loli, young:1.5), kawaii, petite, small breasts, flat chest, (dome breasts:1.2), (breast shelf:1.3), saggy breasts, " +
+    "(large areolae:1.6), dark areolae, puffy nipples, (deformed breasts:1.3), asymmetrical breasts, uniboob, (muscular, abs:1.2), (skinny, bony:1.2), " +
+    "(obese, belly rolls:1.2), (tan lines:1.5), tanlines, 1boy, male, 2girls, wide-angle lens, fisheye, close-up, cropped, out of frame, dripping, " +
+    "matte skin, flat lighting, bad anatomy, bad hands, extra limbs, clothes, text, watermark";
+
+  function composePrompt(sel, fam) {
+    fam = QUALITY[fam] ? fam : "pony";
+    const pos = [QUALITY[fam][0], "1girl, solo", fam === "illus" ? "(mature female:1.4), adult" : "(mature female:1.2), adult woman",
+      "gorgeous face, looking at viewer"];
+    for (const b of GEN) {
+      const chosen = b.options.filter(o => (sel[b.id] || []).includes(o[0])).map(o => o[2]);
+      if (b.id === "taille") pos.push("completely nude");
+      if (chosen.length === 1 || (b.stack && chosen.length)) pos.push(chosen.join(", "));
+      else if (chosen.length > 1) pos.push("{" + chosen.join("|") + "}");
+      if (b.id === "haut") pos.push(AREOLES);   // toujours : petites aréoles pâles
+    }
+    let neg = QUALITY[fam][1] + ", " + NEG;
+    if ((sel.pose || []).includes("plongee")) neg += ", from below, side view";
+    return { pos: pos.join(", "), neg };
+  }
+  function surprise(rnd) {
+    rnd = rnd || Math.random;
+    const pick = (arr, n) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); };
+    const sel = {};
+    for (const b of GEN) {
+      const ids = b.options.map(o => o[0]);
+      sel[b.id] = b.stack ? pick(ids, 2 + Math.floor(rnd() * 2)) : pick(ids, 1 + Math.floor(rnd() * 2));
+    }
+    sel.taille = pick(["gig", "gigplus"], 1);
+    sel.bronzage = ["leger"];
+    if (!sel.haut.includes("touchent")) sel.haut.push("touchent");
+    return sel;
+  }
+
+  g.StudioCore = { GEN, GEN_DEFAULT, composePrompt, surprise, analyse, buildOverrides, buildWorkflow, TEMPLATE, family, FAMILIES, sampleOne, countChoices, readInfo,
     collectUrls, niceName, presetFor, SAMPLERS, SCHEDULERS };
 })(typeof window !== "undefined" ? window : globalThis);
