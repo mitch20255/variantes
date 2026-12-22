@@ -206,7 +206,20 @@ nav.tabs button.on{color:var(--fg);border-color:var(--line);background:var(--car
 </div>
 
 <div id="v-lou" class="view" hidden>
-  <div class="lou-head"><p class="msg">Lou tourne sur ta machine RunComfy : il voit tes images et ne censure pas. Il répond en 30 s environ, ou 5 à 8 min si la machine dort.</p><button id="lou-new" class="second small">Effacer</button></div>
+  <div class="lou-head"><p class="msg" id="lou-info"></p><button id="lou-new" class="second small">Effacer</button></div>
+  <details id="lou-cfg">
+    <summary><b>Cerveau de Lou</b><span id="lou-cfg-res" class="msg"></span></summary>
+    <div>
+      <label class="check" for="lou-b-rc"><input type="radio" name="lou-b" id="lou-b-rc" value="runcomfy"> Ma machine RunComfy (Gemma, lent, payé avec ton crédit RunComfy)</label>
+      <label class="check" for="lou-b-api"><input type="radio" name="lou-b" id="lou-b-api" value="api"> Service en ligne (Muse Glimmer 1.5, rapide)</label>
+      <div id="lou-api-f" style="display:flex;flex-direction:column;gap:12px">
+        <label for="lou-key">Clé du service (elle reste dans ce téléphone)<input id="lou-key" type="password" autocomplete="off" placeholder="Colle ta clé ici"></label>
+        <label for="lou-url">Adresse du service<input id="lou-url" type="url" autocomplete="off" spellcheck="false"></label>
+        <label for="lou-model">Modèle<input id="lou-model" autocomplete="off" spellcheck="false"></label>
+        <p class="msg">Tes messages, ton prompt et les images que tu montres à Lou partent chez ce service.</p>
+      </div>
+    </div>
+  </details>
   <div id="lou-msgs" class="lou-msgs" aria-live="polite"></div>
   <div class="lou-in">
     <div id="lou-att" hidden><img id="lou-att-img" alt="Image jointe"><span>Image jointe</span><button id="lou-att-x" class="second small">Retirer</button></div>
@@ -1114,7 +1127,7 @@ function renderLou(scroll) {
 function waitText() {
   const b = $("lou-wait"); if (!b || !louBusy) return;
   const secs = Date.now() - louBusy.t;
-  b.lastChild.textContent = (louBusy.label || "Je réfléchis") + "… " + dur(secs) + (secs > 40000 && louBusy.label !== "J'écris" ? "\n(la machine se réveille : jusqu'à 8 min la première fois)" : "");
+  b.lastChild.textContent = (louBusy.label || "Je réfléchis") + "… " + dur(secs) + (secs > 40000 && louBrain() !== "api" ? "\n(la machine se réveille : jusqu'à 8 min la première fois)" : "");
 }
 function takeLou(pos) {
   $("pos").value = pos; store.set("studio:pos", pos); updateVar();
@@ -1124,11 +1137,54 @@ function attachLou(rec) {
   louAtt = { url: rec.url, src: src(rec), date: rec.date, gid: rec.id };
   renderLou();
 }
+const louBrain = () => store.get("studio:lou-brain") === "api" ? "api" : "runcomfy";
+function louCfgShow() {
+  const api = louBrain() === "api";
+  $("lou-b-api").checked = api; $("lou-b-rc").checked = !api;
+  $("lou-api-f").hidden = !api;
+  $("lou-key").value = store.get("studio:lou-key") || "";
+  $("lou-url").value = store.get("studio:lou-url") || C.LOU_API.url;
+  $("lou-model").value = store.get("studio:lou-model") || C.LOU_API.model;
+  $("lou-cfg-res").textContent = api ? "Service en ligne · " + ($("lou-model").value.split("/").pop()) + (store.get("studio:lou-key") ? "" : " · clé manquante") : "Ma machine RunComfy · Gemma 12B";
+  $("lou-info").textContent = api ? "Lou passe par un service en ligne : il répond en quelques secondes et voit tes images."
+    : "Lou tourne sur ta machine RunComfy : il voit tes images et ne censure pas. Il répond en 30 s environ, ou 5 à 8 min si la machine dort.";
+}
+function louCfgSave() {
+  store.set("studio:lou-brain", $("lou-b-api").checked ? "api" : "runcomfy");
+  store.set("studio:lou-key", $("lou-key").value.trim());
+  store.set("studio:lou-url", $("lou-url").value.trim() || C.LOU_API.url);
+  store.set("studio:lou-model", $("lou-model").value.trim() || C.LOU_API.model);
+  louCfgShow();
+}
+async function louOnline(prompt, img) {
+  const key = store.get("studio:lou-key"), base = (store.get("studio:lou-url") || C.LOU_API.url).replace(/\/+$/, "");
+  let r;
+  try {
+    r = await fetch(base + "/chat/completions", { method: "POST", headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json" },
+      body: JSON.stringify(C.louChatBody({ prompt, image: img, model: store.get("studio:lou-model") || C.LOU_API.model })) });
+  } catch (e) { throw new ApiError("Le service ne répond pas, ou il refuse les apps web. Vérifie l'adresse, ou reviens à « Ma machine RunComfy ».", 0); }
+  let body = null;
+  try { body = await r.json(); } catch (e) {}
+  if (!r.ok) {
+    const m = body && (body.error && (body.error.message || body.error) || body.message || body.detail);
+    throw new ApiError("Le service en ligne a refusé (" + r.status + ")" + (m ? " : " + (typeof m === "string" ? m : JSON.stringify(m)) : "") +
+      (r.status === 401 || r.status === 403 ? ". Vérifie ta clé." : r.status === 402 ? ". Il faut du crédit sur ce compte." : ""), -2);
+  }
+  const t = C.chatText(body);
+  if (t == null) throw new ApiError("Le service a répondu sans texte.", -2);
+  return t;
+}
 async function sendLou(text, img, again) {
   text = (text || "").trim();
   if (!text || louBusy) return;
-  const d = louDep();
-  if (!d) { chat.push({ who: "lou", err: true, text: "Je n'ai pas trouvé ta machine batchcomfy chez RunComfy (c'est elle qui a mon cerveau)." }); saveChat(); return renderLou(true); }
+  const online = louBrain() === "api";
+  if (online && !store.get("studio:lou-key")) {
+    $("lou-cfg").open = true; louCfgShow();
+    chat.push({ who: "lou", err: true, text: "Colle la clé de ton service en ligne dans « Cerveau de Lou », juste en haut, puis renvoie ton message." });
+    saveChat(); return renderLou();
+  }
+  const d = online ? null : louDep();
+  if (!online && !d) { chat.push({ who: "lou", err: true, text: "Je n'ai pas trouvé ta machine batchcomfy chez RunComfy (c'est elle qui a mon cerveau)." }); saveChat(); return renderLou(true); }
   img = img || (louAtt && louAtt.url) || null;
   if (louAtt && Date.now() - (louAtt.date || 0) > 6.5 * 864e5) {
     chat.push({ who: "lou", err: true, text: "Cette image a plus de 7 jours : RunComfy l'a effacée de son côté, je ne peux plus la voir." });
@@ -1139,11 +1195,21 @@ async function sendLou(text, img, again) {
   chat.push({ who: "moi", text, img, gid: louAtt && louAtt.url === img ? louAtt.gid : null, date: Date.now() });
   const sent = { text, img };
   louAtt = null; $("lou-txt").value = ""; fitLou(); saveChat();
-  const body = { workflow_api_json: C.louWorkflow({ prompt: C.louPrompt($("pos").value, history, text, !!img), image: img, seed: rid64() }) };
-  louBusy = { t: Date.now(), label: "Envoi", sent };
+  const prompt = C.louPrompt($("pos").value, history, text, !!img);
+  louBusy = { t: Date.now(), label: online ? "Je réfléchis" : "Envoi", sent };
   renderLou(true);
   clearInterval(louTick); louTick = setInterval(waitText, 1000);
   keepAwake();
+  if (online) {
+    try {
+      const r = C.parseLou(await louOnline(prompt, img));
+      chat.push({ who: "lou", text: r.text, pos: r.pos, date: Date.now() });
+      louDone();
+      alerte("Studio : Lou t'a répondu", "Touche pour lire.", SONS.lou);
+    } catch (e) { louFail(e, sent); }
+    return;
+  }
+  const body = { workflow_api_json: C.louWorkflow({ prompt, image: img, seed: rid64() }) };
   try {
     let rid = null;
     for (let tries = 0; !rid; tries++) {
@@ -1182,7 +1248,7 @@ async function louWait(depId, rid) {
   } catch (e) { louFail(e, louBusy && louBusy.sent); }
 }
 function louFail(e, sent) {
-  const funds = FUNDS.test(e.message || "");
+  const funds = e.status !== -2 && FUNDS.test(e.message || "");
   chat.push({ who: "lou", err: true, retry: funds ? null : sent, text: funds ? "Plus de crédit chez RunComfy : recharge ton compte, puis réessaie." : "Oups, je n'ai pas pu répondre : " + (e.message || e) });
   louDone();
 }
@@ -1270,6 +1336,8 @@ $("lou-txt").addEventListener("input", fitLou);
 $("lou-pick").addEventListener("click", openPick);
 $("pick-close").addEventListener("click", () => closePick());
 $("lou-att-x").addEventListener("click", () => { louAtt = null; renderLou(); });
+for (const id of ["lou-b-rc", "lou-b-api", "lou-key", "lou-url", "lou-model"]) $(id).addEventListener("change", louCfgSave);
+louCfgShow();
 $("lou-new").addEventListener("click", () => { if (chat.length && confirm("Effacer la conversation avec Lou ?")) { chat = []; saveChat(); renderLou(); } });
 $("ouvrir-comp").addEventListener("click", openComp);
 $("comp-close").addEventListener("click", () => closeComp());

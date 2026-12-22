@@ -431,6 +431,19 @@
     if (o.image) { w["2"] = { class_type: "LoadImage", inputs: { image: o.image } }; w["4"].inputs.image = ["2", 0]; }
     return w;
   }
+  /* Lou par un service en ligne (format OpenAI : /chat/completions). Muse Glimmer 1.5 sans refus par défaut. */
+  const LOU_API = { url: "https://api.aimlapi.com/v1", model: "aimlapi/muse-glimmer-1.5-30b-uncensored" };
+  function louChatBody(o) {
+    const content = o.image ? [{ type: "text", text: o.prompt }, { type: "image_url", image_url: { url: o.image } }] : o.prompt;
+    return { model: o.model || LOU_API.model, max_tokens: 900, temperature: 0.7,
+      messages: [{ role: "system", content: o.system || LOU_SYS }, { role: "user", content }] };
+  }
+  function chatText(body) {
+    const m = body && body.choices && body.choices[0] && body.choices[0].message;
+    if (!m) return null;
+    if (Array.isArray(m.content)) return m.content.map(x => (x && (x.text || "")) || "").join("");
+    return typeof m.content === "string" ? m.content : null;
+  }
   function textOf(outputs) {
     let t = null;
     const walk = v => {
@@ -483,6 +496,6 @@
     return { text: text.replace(/<[^>]+>/g, "").trim() || "…", pos: pos && pos.replace(/<[^>]+>/g, "").trim() ? sanitizePrompt(pos.replace(/<[^>]+>/g, "").trim()) : null };
   }
 
-  g.StudioCore = { LOU_MODEL, LOU_SYS, louPrompt, louWorkflow, textOf, splitTags, sanitizePrompt, parseLou, GEN, GEN_DEFAULT, optionsOf, composePrompt, surprise, analyse, buildOverrides, buildWorkflow, TEMPLATE, family, FAMILIES, sampleOne, countChoices, readInfo,
+  g.StudioCore = { LOU_MODEL, LOU_SYS, LOU_API, louChatBody, chatText, louPrompt, louWorkflow, textOf, splitTags, sanitizePrompt, parseLou, GEN, GEN_DEFAULT, optionsOf, composePrompt, surprise, analyse, buildOverrides, buildWorkflow, TEMPLATE, family, FAMILIES, sampleOne, countChoices, readInfo,
     collectUrls, niceName, presetFor, SAMPLERS, SCHEDULERS };
 })(typeof window !== "undefined" ? window : globalThis);
